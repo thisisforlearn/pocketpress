@@ -36,10 +36,10 @@ jobs:
         include:
           - target: aarch64-unknown-linux-gnu
             rustflags: "-C target-cpu=cortex-a53"
-            apt: "gcc-aarch64-linux-gnu"
+            apt: "gcc-aarch64-linux-gnu libc6-dev-arm64-cross"
           - target: armv7-unknown-linux-gnueabihf
             rustflags: "-C target-cpu=generic"
-            apt: "gcc-arm-linux-gnueabihf"
+            apt: "gcc-arm-linux-gnueabihf libc6-dev-armhf-cross"
           - target: x86_64-unknown-linux-gnu
             rustflags: "-C target-cpu=x86-64-v2"
             apt: ""
@@ -112,6 +112,11 @@ jobs:
           RUSTFLAGS: ${{ matrix.rustflags }}
         run: |
           set -eu
+          # rusqlite's "bundled" feature compiles SQLite C code via cc-rs,
+          # which needs a *C compiler* for the target -- setting only the
+          # Rust linker is not enough (cc-rs then guesses a nonexistent
+          # "<target>-clang" on Android, or the host gcc on ARM Linux).
+          # Export CC/CXX/AR per target so the C build cross-compiles too.
           case "${{ matrix.target }}" in
             aarch64-linux-android)
               # nttld/setup-ndk@v1 exposes the install dir as `ndk-path`.
@@ -122,7 +127,12 @@ jobs:
               if [ -z "$NDK_HOME" ]; then
                 NDK_HOME="${ANDROID_NDK_HOME:-${ANDROID_NDK_ROOT:-}}"
               fi
-              export CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER="$NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android21-clang"
+              NDK_BIN="$NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin"
+              export CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER="$NDK_BIN/aarch64-linux-android21-clang"
+              export CARGO_TARGET_AARCH64_LINUX_ANDROID_AR="$NDK_BIN/llvm-ar"
+              export CC_aarch64_linux_android="$NDK_BIN/aarch64-linux-android21-clang"
+              export CXX_aarch64_linux_android="$NDK_BIN/aarch64-linux-android21-clang++"
+              export AR_aarch64_linux_android="$NDK_BIN/llvm-ar"
               ;;
             x86_64-linux-android)
               NDK_HOME="${{ steps.ndk.outputs.ndk-path }}"
@@ -132,13 +142,26 @@ jobs:
               if [ -z "$NDK_HOME" ]; then
                 NDK_HOME="${ANDROID_NDK_HOME:-${ANDROID_NDK_ROOT:-}}"
               fi
-              export CARGO_TARGET_X86_64_LINUX_ANDROID_LINKER="$NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin/x86_64-linux-android21-clang"
+              NDK_BIN="$NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin"
+              export CARGO_TARGET_X86_64_LINUX_ANDROID_LINKER="$NDK_BIN/x86_64-linux-android21-clang"
+              export CARGO_TARGET_X86_64_LINUX_ANDROID_AR="$NDK_BIN/llvm-ar"
+              export CC_x86_64_linux_android="$NDK_BIN/x86_64-linux-android21-clang"
+              export CXX_x86_64_linux_android="$NDK_BIN/x86_64-linux-android21-clang++"
+              export AR_x86_64_linux_android="$NDK_BIN/llvm-ar"
               ;;
             aarch64-unknown-linux-gnu)
               export CARGO_TARGET_AARCH64_UNKNOWN_LINUX_GNU_LINKER=aarch64-linux-gnu-gcc
+              export CARGO_TARGET_AARCH64_UNKNOWN_LINUX_GNU_AR=aarch64-linux-gnu-ar
+              export CC_aarch64_unknown_linux_gnu=aarch64-linux-gnu-gcc
+              export CXX_aarch64_unknown_linux_gnu=aarch64-linux-gnu-g++
+              export AR_aarch64_unknown_linux_gnu=aarch64-linux-gnu-ar
               ;;
             armv7-unknown-linux-gnueabihf)
               export CARGO_TARGET_ARMV7_UNKNOWN_LINUX_GNUEABIHF_LINKER=arm-linux-gnueabihf-gcc
+              export CARGO_TARGET_ARMV7_UNKNOWN_LINUX_GNUEABIHF_AR=arm-linux-gnueabihf-ar
+              export CC_armv7_unknown_linux_gnueabihf=arm-linux-gnueabihf-gcc
+              export CXX_armv7_unknown_linux_gnueabihf=arm-linux-gnueabihf-g++
+              export AR_armv7_unknown_linux_gnueabihf=arm-linux-gnueabihf-ar
               ;;
           esac
           rustup target add "${{ matrix.target }}"
@@ -152,11 +175,11 @@ jobs:
           set -eu
           VERSION="${{ steps.version.outputs.version }}"
           TARGET="${{ matrix.target }}"
-          ASSET="mewothis-${VERSION}-${TARGET}.tar.gz"
+          ASSET="pocketpress-${VERSION}-${TARGET}.tar.gz"
           rm -rf dist staging
           mkdir -p dist staging
-          cp "target/${TARGET}/release/mewothis" staging/mewothis
-          chmod +x staging/mewothis
+          cp "target/${TARGET}/release/pocketpress" staging/pocketpress
+          chmod +x staging/pocketpress
           cp README.md staging/README.md
           EXTRA=""
           if [ -f LICENSE ]; then
@@ -168,14 +191,14 @@ jobs:
             EXTRA="$EXTRA LICENSE.md"
           fi
           # shellcheck disable=SC2086 # $EXTRA is an intentional word list (may be empty)
-          tar -czf "dist/$ASSET" -C staging mewothis README.md $EXTRA
+          tar -czf "dist/$ASSET" -C staging pocketpress README.md $EXTRA
           (cd dist && sha256sum "$ASSET" > sha256sums.txt)
           echo "asset=$ASSET" >> "$GITHUB_OUTPUT"
 
       - name: Upload build artifact
         uses: actions/upload-artifact@v4
         with:
-          name: mewothis-${{ steps.version.outputs.version }}-${{ matrix.target }}
+          name: pocketpress-${{ steps.version.outputs.version }}-${{ matrix.target }}
           path: dist/*
           if-no-files-found: error
 
@@ -187,13 +210,18 @@ jobs:
   release:
     name: GitHub Release
     needs: build
-    if: startsWith(github.ref, 'refs/tags/')
+    # Publish whatever legs succeeded instead of all-or-nothing: one
+    # broken target (e.g. an NDK hiccup) must not starve every other
+    # platform of its binary. The assemble step still fails the job if
+    # zero tarballs were produced.
+    if: always() && startsWith(github.ref, 'refs/tags/')
     runs-on: ubuntu-latest
     permissions:
       contents: write
     steps:
       - name: Download all build artifacts
         uses: actions/download-artifact@v4
+        continue-on-error: true
         with:
           path: artifacts
 
@@ -201,9 +229,22 @@ jobs:
         run: |
           set -eu
           mkdir -p release-assets
-          find artifacts -name 'mewothis-*.tar.gz' -type f -exec cp {} release-assets/ \;
+          find artifacts -name 'pocketpress-*.tar.gz' -type f -exec cp {} release-assets/ \; || true
+          COUNT="$(find release-assets -name '*.tar.gz' -type f | wc -l | tr -d ' ')"
+          echo "tarball count: $COUNT"
+          ls -l release-assets || true
+          if [ "$COUNT" -eq 0 ]; then
+            echo "::error::no build artifacts were produced -- refusing to publish an empty release"
+            exit 1
+          fi
+          for t in aarch64-unknown-linux-gnu armv7-unknown-linux-gnueabihf x86_64-unknown-linux-gnu aarch64-linux-android x86_64-linux-android; do
+            if find release-assets -name "*-${t}.tar.gz" -type f | grep -q .; then
+              echo "present: $t"
+            else
+              echo "::warning::missing target in this release: $t"
+            fi
+          done
           find artifacts -name 'sha256sums.txt' -type f -exec cat {} + | sort -k 2 > release-assets/sha256sums.txt
-          ls -l release-assets
           cat release-assets/sha256sums.txt
 
       - name: Publish GitHub Release

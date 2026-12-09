@@ -1,7 +1,7 @@
 #!/bin/sh
-# mewothis installer -- one binary, no Node, no runtime toolchain needed.
+# pocketpress installer -- one binary, no Node, no runtime toolchain needed.
 #
-#   curl -fsSL https://raw.githubusercontent.com/thisisforlearn/mewothis/main/install.sh | sh
+#   curl -fsSL https://raw.githubusercontent.com/thisisforlearn/pocketpress/main/install.sh | sh
 #
 # Options:  install.sh [--prebuilt|--from-source] [--version vX.Y.Z] [--prefix DIR]
 # Env:      BLOG_REPO=owner/repo  BLOG_VERSION=vX.Y.Z|latest
@@ -12,8 +12,8 @@ set -eu
 
 # --- VARS (single block; env overrides win) ---------------------------------
 REPO_OWNER="thisisforlearn"
-REPO_NAME="mewothis"
-VERSION="latest"          # "latest" or a tag like "v0.1.0" (leading v optional)
+REPO_NAME="pocketpress"
+VERSION="latest"          # "latest" or a tag like "v0.2.0" (leading v optional)
 # -----------------------------------------------------------------------------
 
 if [ -n "${BLOG_REPO:-}" ]; then
@@ -72,7 +72,7 @@ while [ $# -gt 0 ]; do
             MODE_SET=1
             ;;
         --version)
-            [ $# -ge 2 ] || die "--version needs a value (e.g. --version v0.1.0)"
+            [ $# -ge 2 ] || die "--version needs a value (e.g. --version v0.2.0)"
             VERSION="$2"
             shift
             ;;
@@ -112,7 +112,7 @@ trap cleanup 0
 trap 'exit 130' INT
 trap 'exit 129' HUP
 trap 'exit 143' TERM
-TMP_WORK="$(mktemp -d "${TMPDIR:-/tmp}/mewothis-install.XXXXXX")"
+TMP_WORK="$(mktemp -d "${TMPDIR:-/tmp}/pocketpress-install.XXXXXX")"
 
 # --- Helpers ------------------------------------------------------------------
 download_file() {
@@ -125,7 +125,7 @@ download_file() {
         if [ "$IS_TERMUX" -eq 1 ]; then
             die "need curl or wget to download: run  pkg install curl"
         fi
-        die "need curl or wget to download mewothis"
+        die "need curl or wget to download pocketpress"
     fi
 }
 
@@ -211,7 +211,7 @@ fi
 
 if [ -z "$TARGET" ] && [ "$INSTALL_MODE" = "prebuilt" ]; then
     if [ "$MODE_SET" -eq 1 ]; then
-        die "no prebuilt mewothis asset exists for $ARCH_RAW on Android -- re-run with --from-source"
+        die "no prebuilt pocketpress asset exists for $ARCH_RAW on Android -- re-run with --from-source"
     fi
     printf 'install.sh: no prebuilt Android asset for %s; falling back to building from source.\n' "$ARCH_RAW" >&2
     INSTALL_MODE="source"
@@ -234,7 +234,7 @@ fi
 
 # --- Interactive mode choice (only on a real tty, e.g. ./install.sh) ----------
 if [ "$MODE_SET" -eq 0 ] && [ -t 0 ]; then
-    printf '\nHow do you want to install mewothis?\n'
+    printf '\nHow do you want to install pocketpress?\n'
     printf '  1) Prebuilt binary (recommended -- finishes in seconds, no toolchain)\n'
     printf '  2) Build from source (needs Rust; can take minutes on a phone;\n'
     printf '     uses -C target-cpu=native for this device)\n'
@@ -270,25 +270,36 @@ esac
 install_prebuilt() {
     TAG=""
     if [ "$VERSION" = "latest" ]; then
+        # 1) Newest published GitHub Release.
         API_URL="https://api.github.com/repos/$REPO_OWNER/$REPO_NAME/releases/latest"
         printf 'Querying latest %s/%s release...\n' "$REPO_OWNER" "$REPO_NAME"
-        if ! download_file "$API_URL" "$TMP_WORK/latest.json"; then
-            die "could not query the latest release from $API_URL -- try again, or pass --version vX.Y.Z"
+        if download_file "$API_URL" "$TMP_WORK/latest.json" 2>/dev/null; then
+            TAG="$(sed -n 's/.*"tag_name"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' "$TMP_WORK/latest.json" | head -n 1)"
         fi
-        TAG="$(sed -n 's/.*"tag_name"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' "$TMP_WORK/latest.json" | head -n 1)"
-        [ -n "$TAG" ] || die "could not parse tag_name from the GitHub API response -- pass --version vX.Y.Z explicitly"
+        # 2) Fall back to the newest git tag -- a tag push exists for a
+        #    while before its Release is published, and /releases/latest
+        #    404s in that window (also covers a release job that only
+        #    partially succeeded).
+        if [ -z "$TAG" ]; then
+            TAGS_URL="https://api.github.com/repos/$REPO_OWNER/$REPO_NAME/tags"
+            printf 'No published release found; falling back to the newest tag...\n'
+            if download_file "$TAGS_URL" "$TMP_WORK/tags.json" 2>/dev/null; then
+                TAG="$(sed -n 's/.*"name"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' "$TMP_WORK/tags.json" | head -n 1)"
+            fi
+        fi
+        [ -n "$TAG" ] || die "could not resolve the latest pocketpress version from GitHub (the release may still be building -- give it a few minutes), or pass --version v0.2.0 explicitly, or install with --from-source"
     else
         TAG="$(normalise_tag "$VERSION")"
     fi
 
     VERSION_NUM="${TAG#v}"
-    ASSET="mewothis-${VERSION_NUM}-${TARGET}.tar.gz"
+    ASSET="pocketpress-${VERSION_NUM}-${TARGET}.tar.gz"
     URL="https://github.com/$REPO_OWNER/$REPO_NAME/releases/download/$TAG/$ASSET"
 
     printf 'Downloading %s (%s)...\n' "$ASSET" "$TAG"
     if ! download_file "$URL" "$TMP_WORK/$ASSET"; then
         die "download failed: $URL
-Is there a release for $TAG with a $TARGET asset? See https://github.com/$REPO_OWNER/$REPO_NAME/releases"
+Is there a release for $TAG with a $TARGET asset? See https://github.com/$REPO_OWNER/$REPO_NAME/releases -- if the release is still building, wait a few minutes or re-run with --from-source"
     fi
 
     # Verify against the release sha256sums.txt when one is published.
@@ -315,12 +326,12 @@ Is there a release for $TAG with a $TARGET asset? See https://github.com/$REPO_O
     mkdir -p "$EXTRACT_DIR"
     tar -xzf "$TMP_WORK/$ASSET" -C "$EXTRACT_DIR"
 
-    BIN_SRC="$(find "$EXTRACT_DIR" -type f -name mewothis -print | head -n 1)"
-    [ -n "$BIN_SRC" ] || die "archive $ASSET did not contain a mewothis binary"
+    BIN_SRC="$(find "$EXTRACT_DIR" -type f -name pocketpress -print | head -n 1)"
+    [ -n "$BIN_SRC" ] || die "archive $ASSET did not contain a pocketpress binary"
 
     mkdir -p "$INSTALL_BIN"
-    cp "$BIN_SRC" "$INSTALL_BIN/mewothis"
-    chmod +x "$INSTALL_BIN/mewothis"
+    cp "$BIN_SRC" "$INSTALL_BIN/pocketpress"
+    chmod +x "$INSTALL_BIN/pocketpress"
 }
 
 # --- Build-from-source path ---------------------------------------------------
@@ -384,16 +395,16 @@ install_from_source() {
         RUSTFLAGS="-C target-cpu=native${RUSTFLAGS:+ $RUSTFLAGS}" cargo build --release
     )
 
-    SRC_BIN="$SRC_DIR/target/release/mewothis"
+    SRC_BIN="$SRC_DIR/target/release/pocketpress"
     [ -f "$SRC_BIN" ] || die "build finished but $SRC_BIN not found"
 
     mkdir -p "$INSTALL_BIN"
-    cp "$SRC_BIN" "$INSTALL_BIN/mewothis"
-    chmod +x "$INSTALL_BIN/mewothis"
+    cp "$SRC_BIN" "$INSTALL_BIN/pocketpress"
+    chmod +x "$INSTALL_BIN/pocketpress"
 }
 
 # --- Run ----------------------------------------------------------------------
-printf 'mewothis installer: %s, %s, mode=%s, repo=%s/%s\n' "$UNAME_O" "$ARCH_RAW" "$INSTALL_MODE" "$REPO_OWNER" "$REPO_NAME"
+printf 'pocketpress installer: %s, %s, mode=%s, repo=%s/%s\n' "$UNAME_O" "$ARCH_RAW" "$INSTALL_MODE" "$REPO_OWNER" "$REPO_NAME"
 if [ "$IS_TERMUX" -eq 1 ]; then
     printf 'Detected Termux/Android -- targeting the native Android binary.\n'
     printf 'Tip: run  termux-wake-lock  in a tmux/nohup session so Android does not\n'
@@ -408,7 +419,7 @@ else
 fi
 
 # --- Post-install -------------------------------------------------------------
-printf '\nInstalled: %s/mewothis\n' "$INSTALL_BIN"
+printf '\nInstalled: %s/pocketpress\n' "$INSTALL_BIN"
 case ":$PATH:" in
     *":$INSTALL_BIN:"*) ;;
     *)
@@ -420,10 +431,10 @@ cat <<'EOF'
 
 Run it (binds 127.0.0.1:8080 by default, data in ./data):
 
-  mewothis
+  pocketpress
 
   # overrides, if you need them:
-  BLOG_ADDR=127.0.0.1:8080 BLOG_DATA=./data mewothis
+  BLOG_ADDR=127.0.0.1:8080 BLOG_DATA=./data pocketpress
 
 First visit: open http://127.0.0.1:8080/setup to create the admin account.
 
@@ -431,7 +442,7 @@ Expose it with a Cloudflare Tunnel (app stays on localhost only):
 
   cloudflared tunnel --url http://127.0.0.1:8080
 
-No data directory is created by the installer; mewothis creates
+No data directory is created by the installer; pocketpress creates
 $BLOG_DATA (default ./data) on first run -- run it from a writable
 directory, or point BLOG_DATA somewhere writable.
 EOF

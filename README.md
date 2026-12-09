@@ -1,6 +1,6 @@
-# mewothis
+# pocketpress
 
-A blog that is one file. `mewothis` is a single Rust binary — SQLite inside, no Node,
+A blog that is one file. `pocketpress` is a single Rust binary — SQLite inside, no Node,
 no runtime toolchain, no database server to nurse — written to run happily on a phone
 in Termux or a small Linux server, and to be reached through a Cloudflare Tunnel so
 it never needs to accept a connection from the open internet directly.
@@ -12,7 +12,7 @@ Write, publish, done. The binary serves the blog; everything else is a detail.
 This downloads the prebuilt binary for your device in seconds. No Rust required.
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/thisisforlearn/mewothis/main/install.sh | sh
+curl -fsSL https://raw.githubusercontent.com/thisisforlearn/pocketpress/main/install.sh | sh
 ```
 
 On Termux the installer picks the native `aarch64-linux-android` (or `x86_64-linux-android`)
@@ -23,11 +23,11 @@ is published.
 Then run it and open the setup page:
 
 ```sh
-mewothis                      # serves http://127.0.0.1:8080
+pocketpress                      # serves http://127.0.0.1:8080
 # first visit: http://127.0.0.1:8080/setup  -> create the admin account
 ```
 
-Options: `install.sh --from-source`, `--version v0.1.0`, `--prefix DIR`
+Options: `install.sh --from-source`, `--version v0.2.0`, `--prefix DIR`
 (env equivalents: `BLOG_INSTALL_MODE`, `BLOG_VERSION`, `BLOG_PREFIX`, `BLOG_REPO=owner/repo`).
 Run the downloaded script with `./install.sh` and it will ask which path you want;
 when piped through `curl | sh` it defaults to the prebuilt binary.
@@ -42,10 +42,10 @@ Needs a Rust toolchain and `git`:
 pkg install rust git
 # Debian/Ubuntu:  sudo apt install cargo   (or use rustup: https://rustup.rs)
 
-git clone https://github.com/thisisforlearn/mewothis.git
-cd mewothis
+git clone https://github.com/thisisforlearn/pocketpress.git
+cd pocketpress
 cargo build --release
-./target/release/mewothis
+./target/release/pocketpress
 ```
 
 The release profile in `Cargo.toml` is deliberately aggressive, because the result is a
@@ -68,8 +68,8 @@ on x86_64, `generic` on ARMv7) — so a binary built on one machine runs on ever
 ## Run
 
 ```sh
-mewothis
-BLOG_ADDR=127.0.0.1:8080 BLOG_DATA=./data mewothis   # the defaults, spelled out
+pocketpress
+BLOG_ADDR=127.0.0.1:8080 BLOG_DATA=./data pocketpress   # the defaults, spelled out
 ```
 
 | Env var | Default | Meaning |
@@ -99,14 +99,14 @@ Named tunnel (stable hostname on your own domain):
 
 ```sh
 cloudflared tunnel login
-cloudflared tunnel create mewothis
-cloudflared tunnel route dns mewothis blog.example.com
+cloudflared tunnel create pocketpress
+cloudflared tunnel route dns pocketpress blog.example.com
 ```
 
 …and in `~/.cloudflared/config.yml`:
 
 ```yaml
-tunnel: mewothis
+tunnel: pocketpress
 credentials-file: /home/you/.cloudflared/<tunnel-id>.json
 ingress:
   - hostname: blog.example.com
@@ -114,7 +114,7 @@ ingress:
   - service: http_status:404
 ```
 
-Then: `cloudflared tunnel run mewothis`. Note the service is `http://localhost:8080` —
+Then: `cloudflared tunnel run pocketpress`. Note the service is `http://localhost:8080` —
 because the app only listens on loopback, the tunnel is the *only* way in, which is
 the point.
 
@@ -126,12 +126,12 @@ Android aggressively freezes background processes. Practical habits:
 termux-wake-lock                 # stop the CPU sleeping while the blog runs
 pkg install tmux                 # optional, but very handy
 tmux new -s blog                 # start the blog in a named session…
-mewothis                         # …detach with Ctrl-b d, reattach: tmux attach -t blog
+pocketpress                         # …detach with Ctrl-b d, reattach: tmux attach -t blog
 ```
 
-Or without tmux: `nohup mewothis > blog.log 2>&1 &` (then `fg`/`jobs` to manage it,
+Or without tmux: `nohup pocketpress > blog.log 2>&1 &` (then `fg`/`jobs` to manage it,
 and expect to restart it after a reboot or an app kill). Neither survives Android
-deciding to kill Termux outright — that is an OS policy, not an app bug; just re-run `mewothis`.
+deciding to kill Termux outright — that is an OS policy, not an app bug; just re-run `pocketpress`.
 
 ## Features
 
@@ -146,30 +146,30 @@ deciding to kill Termux outright — that is an OS policy, not an app bug; just 
 
 Prebuilt tarballs are produced by GitHub Actions for every `v*` tag
 (`.github/workflows/release.yml`) and attached to the GitHub Release with a combined
-`sha256sums.txt`. Each tarball contains the `mewothis` binary, this README, and the
+`sha256sums.txt`. Each tarball contains the `pocketpress` binary, this README, and the
 license if present.
 
 | Target | Asset | Runs on |
 |---|---|---|
-| `aarch64-linux-android` | `mewothis-<version>-aarch64-linux-android.tar.gz` | Termux / Android (ARM64 phones) |
-| `x86_64-linux-android` | `mewothis-<version>-x86_64-linux-android.tar.gz` | Android emulator, x86 tablets |
-| `aarch64-unknown-linux-gnu` | `mewothis-<version>-aarch64-unknown-linux-gnu.tar.gz` | Linux ARM servers/boards (glibc) |
-| `armv7-unknown-linux-gnueabihf` | `mewothis-<version>-armv7-unknown-linux-gnueabihf.tar.gz` | Older 32-bit ARM Linux boards/phones |
-| `x86_64-unknown-linux-gnu` | `mewothis-<version>-x86_64-unknown-linux-gnu.tar.gz` | Linux x86_64 servers/desktops (glibc) |
+| `aarch64-linux-android` | `pocketpress-<version>-aarch64-linux-android.tar.gz` | Termux / Android (ARM64 phones) |
+| `x86_64-linux-android` | `pocketpress-<version>-x86_64-linux-android.tar.gz` | Android emulator, x86 tablets |
+| `aarch64-unknown-linux-gnu` | `pocketpress-<version>-aarch64-unknown-linux-gnu.tar.gz` | Linux ARM servers/boards (glibc) |
+| `armv7-unknown-linux-gnueabihf` | `pocketpress-<version>-armv7-unknown-linux-gnueabihf.tar.gz` | Older 32-bit ARM Linux boards/phones |
+| `x86_64-unknown-linux-gnu` | `pocketpress-<version>-x86_64-unknown-linux-gnu.tar.gz` | Linux x86_64 servers/desktops (glibc) |
 
 *(Table is the contract; exact versions appear only on the Releases page —
 check there for the current release rather than trusting a version number printed here.)*
 
 ## Repository mirrors
 
-GitHub (`thisisforlearn/mewothis`) is canonical — releases, binaries, and issues live there.
-GitLab (`neko-meow/mewothis`) is a mirror; its CI (`.gitlab-ci.yml`) rebuilds the Linux
+GitHub (`thisisforlearn/pocketpress`) is canonical — releases, binaries, and issues live there.
+GitLab (`neko-meow/pocketpress`) is a mirror; its CI (`.gitlab-ci.yml`) rebuilds the Linux
 tarballs on tags, but GitHub Releases remain the canonical binaries.
 
 To create/refresh the mirror from a clone:
 
 ```sh
-git remote add gitlab https://gitlab.com/neko-meow/mewothis.git   # once
+git remote add gitlab https://gitlab.com/neko-meow/pocketpress.git   # once
 git push --mirror gitlab                                          # every time
 ```
 
@@ -180,24 +180,24 @@ touched — so updating is safe. Back up first if you are cautious by nature (se
 
 ## Troubleshooting
 
-- **“Address already in use” / port in use** — another `mewothis` (or anything else) is
-  already on `BLOG_ADDR`. Stop it, or pick another port: `BLOG_ADDR=127.0.0.1:8081 mewothis`.
+- **“Address already in use” / port in use** — another `pocketpress` (or anything else) is
+  already on `BLOG_ADDR`. Stop it, or pick another port: `BLOG_ADDR=127.0.0.1:8081 pocketpress`.
 - **`Exec format error` when running the binary** — wrong build for this device. The classic
   case: a `*-unknown-linux-gnu` binary on Termux/Android. Reinstall and let the installer
   choose the `*-linux-android` target, or download the matching asset from the table above.
   (On a Linux server, the reverse also holds — use the `linux-gnu` asset, not Android.)
 - **Data directory errors / read-only database** — `$BLOG_DATA` (default `./data`) must be
   writable by the user running the blog. Point it somewhere writable:
-  `BLOG_DATA=~/mewothis-data mewothis`.
+  `BLOG_DATA=~/pocketpress-data pocketpress`.
 - **Blog unreachable but process running** — it binds loopback by design. Check the tunnel
   (`cloudflared tunnel --url http://127.0.0.1:8080` for a quick test) rather than opening
   the port to the LAN.
 - **Installer cannot find the latest release** — pass an explicit version:
-  `install.sh --version v0.1.0` (version strings work with or without the leading `v`).
+  `install.sh --version v0.2.0` (version strings work with or without the leading `v`).
 
 ## Honest notes
 
-- **One process, personal scale.** `mewothis` is a single-process server with one SQLite
+- **One process, personal scale.** `pocketpress` is a single-process server with one SQLite
   file. That is a feature for a personal blog and a hard ceiling beyond it: no horizontal
   scaling, and concurrent heavy writing will queue on SQLite. It is intended for
   personal-blog traffic, not a high-traffic publication.

@@ -1,4 +1,4 @@
-// mewothis: a hyper-lightweight newspaper-style blog.
+// pocketpress: a hyper-lightweight newspaper-style blog.
 // Single static binary: std TcpListener + thread per connection + rusqlite (bundled).
 // No web framework; HTTP, crypto, markdown-lite and multipart are hand-rolled below.
 
@@ -1827,7 +1827,7 @@ fn seed_sample_posts(conn: &Connection, author_id: i64) -> Result<(), rusqlite::
              on the spot. Posts are written in **markdown-lite**, images live in \
              an `uploads/` folder, and the whole thing sits happily behind a \
              tunnel.\n\n\
-             ```\n./mewothis\n```\n\n\
+             ```\n./pocketpress\n```\n\n\
              Edit or delete this post from the admin desk whenever you are ready.\n\n\
              (sample post — delete me)",
         ),
@@ -3343,7 +3343,7 @@ fn main() {
             std::process::exit(1);
         }
     };
-    eprintln!("mewothis listening on http://{}", addr);
+    eprintln!("pocketpress listening on http://{}", addr);
     eprintln!("data dir: {}", data_path.display());
 
     for stream in listener.incoming() {

@@ -26,20 +26,20 @@ build:x86_64-unknown-linux-gnu:
       set -eu
       VERSION="${CI_COMMIT_TAG#v}"
       TARGET="x86_64-unknown-linux-gnu"
-      ASSET="mewothis-${VERSION}-${TARGET}.tar.gz"
+      ASSET="pocketpress-${VERSION}-${TARGET}.tar.gz"
       rm -rf dist staging
       mkdir -p dist staging
-      cp target/release/mewothis staging/mewothis
-      chmod +x staging/mewothis
+      cp target/release/pocketpress staging/pocketpress
+      chmod +x staging/pocketpress
       cp README.md staging/README.md
       EXTRA=""
       if [ -f LICENSE ]; then cp LICENSE staging/LICENSE; EXTRA="LICENSE"; fi
       if [ -f LICENSE.md ]; then cp LICENSE.md staging/LICENSE.md; EXTRA="$EXTRA LICENSE.md"; fi
-      tar -czf "dist/$ASSET" -C staging mewothis README.md $EXTRA
+      tar -czf "dist/$ASSET" -C staging pocketpress README.md $EXTRA
       (cd dist && sha256sum "$ASSET" > sha256sums.txt)
       ls -l dist
   artifacts:
-    name: "mewothis-$CI_COMMIT_TAG-x86_64-unknown-linux-gnu"
+    name: "pocketpress-$CI_COMMIT_TAG-x86_64-unknown-linux-gnu"
     paths:
       - dist/
     expire_in: 1 week
@@ -61,20 +61,20 @@ build:aarch64-unknown-linux-gnu:
       set -eu
       VERSION="${CI_COMMIT_TAG#v}"
       TARGET="aarch64-unknown-linux-gnu"
-      ASSET="mewothis-${VERSION}-${TARGET}.tar.gz"
+      ASSET="pocketpress-${VERSION}-${TARGET}.tar.gz"
       rm -rf dist staging
       mkdir -p dist staging
-      cp target/release/mewothis staging/mewothis
-      chmod +x staging/mewothis
+      cp target/release/pocketpress staging/pocketpress
+      chmod +x staging/pocketpress
       cp README.md staging/README.md
       EXTRA=""
       if [ -f LICENSE ]; then cp LICENSE staging/LICENSE; EXTRA="LICENSE"; fi
       if [ -f LICENSE.md ]; then cp LICENSE.md staging/LICENSE.md; EXTRA="$EXTRA LICENSE.md"; fi
-      tar -czf "dist/$ASSET" -C staging mewothis README.md $EXTRA
+      tar -czf "dist/$ASSET" -C staging pocketpress README.md $EXTRA
       (cd dist && sha256sum "$ASSET" > sha256sums.txt)
       ls -l dist
   artifacts:
-    name: "mewothis-$CI_COMMIT_TAG-aarch64-unknown-linux-gnu"
+    name: "pocketpress-$CI_COMMIT_TAG-aarch64-unknown-linux-gnu"
     paths:
       - dist/
     expire_in: 1 week
@@ -93,5 +93,5 @@ release:gitlab:
   rules:
     - if: '$CI_COMMIT_TAG && $CI_SERVER_TOKEN'
   script:
-    - release-cli create --name "mewothis $CI_COMMIT_TAG" --tag-name "$CI_COMMIT_TAG" --description "Mirrors the GitHub Release of the same tag. Canonical prebuilt binaries (including Android targets) are attached to the GitHub Release; this GitLab release carries the Linux tarballs from this pipeline's build artifacts."
+    - release-cli create --name "pocketpress $CI_COMMIT_TAG" --tag-name "$CI_COMMIT_TAG" --description "Mirrors the GitHub Release of the same tag. Canonical prebuilt binaries (including Android targets) are attached to the GitHub Release; this GitLab release carries the Linux tarballs from this pipeline's build artifacts."
   allow_failure: true
