@@ -1,0 +1,480 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>vaibhav — a newspaper written from a phone</title>
+<meta name="description" content="vaibhav: a newspaper written from a phone. One static binary, one SQLite file, served from Termux.">
+<style>
+  :root{
+    --bg:#0b0d12;
+    --panel:#11151f;
+    --panel-2:#151a26;
+    --input:#0d1017;
+    --ink:#f2f4f8;
+    --body:#dbe1ec;
+    --muted:#b4bccd;
+    --pink:#ff2e88;
+    --cyan:#22d3ee;
+    --line:#272f44;
+    --black:#050608;
+    --glow:rgba(255,46,136,.62);
+    --font-sans:system-ui,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+    --font-mono:ui-monospace,"Cascadia Mono","SF Mono",Consolas,"Liberation Mono",monospace;
+    --clip-panel:polygon(20px 0,100% 0,100% calc(100% - 20px),calc(100% - 20px) 100%,0 100%,0 20px);
+    --clip-small:polygon(9px 0,100% 0,100% calc(100% - 9px),calc(100% - 9px) 100%,0 100%,0 9px);
+  }
+  *{box-sizing:border-box}
+  html,body{overflow-x:clip}
+  body{
+    margin:0;
+    background:var(--bg);
+    color:var(--ink);
+    font-family:var(--font-sans);
+    font-size:16px;
+    line-height:1.5;
+    -webkit-font-smoothing:antialiased;
+  }
+  a{color:inherit}
+  :focus-visible{
+    outline:3px solid var(--cyan);
+    outline-offset:3px;
+  }
+  .hazard{
+    height:12px;
+    background:repeating-linear-gradient(45deg,var(--pink) 0 14px,var(--black) 14px 28px);
+  }
+  .wrap{
+    max-width:1180px;
+    margin:0 auto;
+    padding:0 22px;
+  }
+  /* Top bar */
+  .topbar{
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    flex-wrap:wrap;
+    gap:6px 20px;
+    padding:14px 2px 12px;
+    border-bottom:1px solid var(--line);
+    font-family:var(--font-mono);
+    font-size:.82rem;
+    color:var(--muted);
+  }
+  .topbar span:last-child{color:var(--cyan)}
+  /* Masthead */
+  .masthead{padding:38px 0 26px}
+  .site{
+    margin:0;
+    font-size:clamp(3.6rem,11vw,8.2rem);
+    font-weight:900;
+    line-height:.92;
+    letter-spacing:-.035em;
+  }
+  .site .glow{
+    color:var(--ink);
+    text-shadow:0 0 22px var(--glow);
+  }
+  .tagline{
+    margin:16px 0 0;
+    font-family:var(--font-mono);
+    font-size:clamp(1rem,2.4vw,1.3rem);
+    color:var(--cyan);
+  }
+  /* Nav */
+  .nav{
+    display:flex;
+    align-items:center;
+    flex-wrap:wrap;
+    gap:6px 8px;
+    padding:14px 18px;
+    background:var(--panel);
+    clip-path:var(--clip-panel);
+  }
+  .nav a{
+    text-decoration:none;
+    font-weight:800;
+    font-size:.98rem;
+    padding:9px 12px;
+    color:var(--ink);
+  }
+  .nav a:hover{background:var(--panel-2);color:var(--cyan)}
+  .nav a.signin{color:var(--cyan);box-shadow:inset 0 0 0 2px var(--cyan)}
+  .nav a.signin:hover{background:var(--cyan);color:var(--black)}
+  .nav a.join{background:var(--pink);color:var(--black)}
+  .nav a.join:hover{background:var(--cyan);color:var(--black)}
+  .search{
+    display:flex;
+    gap:8px;
+    margin-left:auto;
+  }
+  .search input{
+    min-width:190px;
+    padding:10px 12px;
+    border:1px solid var(--line);
+    background:var(--input);
+    color:var(--ink);
+    font-family:var(--font-mono);
+    font-size:.9rem;
+  }
+  .search input::placeholder{color:var(--muted)}
+  .search button{
+    border:0;
+    padding:10px 18px;
+    background:var(--cyan);
+    color:var(--black);
+    font-family:var(--font-sans);
+    font-size:.95rem;
+    font-weight:900;
+    cursor:pointer;
+  }
+  .search button:hover{background:var(--pink)}
+  .sr-only{
+    position:absolute;
+    width:1px;height:1px;
+    overflow:hidden;
+    clip-path:inset(50%);
+    white-space:nowrap;
+  }
+  /* Layout */
+  main{padding:26px 0 0}
+  .layout{
+    display:grid;
+    grid-template-columns:minmax(0,1.65fr) minmax(300px,1fr);
+    gap:22px;
+    align-items:start;
+  }
+  .lower{
+    display:grid;
+    grid-template-columns:minmax(0,1fr) minmax(0,1fr);
+    gap:22px;
+    margin-top:22px;
+  }
+  .panel{
+    background:var(--panel);
+    clip-path:var(--clip-panel);
+    padding:clamp(22px,3.5vw,38px);
+  }
+  .panel.alt{background:var(--panel-2)}
+  /* Lead story */
+  .kicker{
+    margin:0 0 14px;
+    font-family:var(--font-mono);
+    font-size:.88rem;
+    font-weight:700;
+    color:var(--pink);
+  }
+  .lead h2{
+    margin:0;
+    font-size:clamp(2.1rem,4.8vw,3.5rem);
+    font-weight:900;
+    line-height:1.04;
+    letter-spacing:-.02em;
+    max-width:16ch;
+  }
+  .dek{
+    margin:20px 0 0;
+    font-size:1.22rem;
+    line-height:1.5;
+    color:var(--muted);
+    max-width:60ch;
+  }
+  .byline{
+    display:flex;
+    align-items:center;
+    gap:14px;
+    margin:26px 0 0;
+    padding:18px 0;
+    border-top:1px solid var(--line);
+    border-bottom:1px solid var(--line);
+  }
+  .avatar{
+    flex:0 0 auto;
+    width:46px;height:46px;
+    display:grid;
+    place-items:center;
+    background:var(--cyan);
+    color:var(--black);
+    font-family:var(--font-mono);
+    font-size:.95rem;
+    font-weight:700;
+    clip-path:var(--clip-small);
+  }
+  .byline p{
+    margin:0;
+    font-family:var(--font-mono);
+    font-size:.9rem;
+    line-height:1.55;
+    color:var(--body);
+  }
+  .excerpt p{
+    margin:22px 0 0;
+    font-size:1.04rem;
+    line-height:1.78;
+    color:var(--body);
+    max-width:66ch;
+  }
+  .excerpt code{
+    font-family:var(--font-mono);
+    font-size:.92em;
+    background:var(--black);
+    color:var(--cyan);
+    padding:2px 7px;
+  }
+  .tags{
+    display:flex;
+    flex-wrap:wrap;
+    gap:10px;
+    list-style:none;
+    margin:28px 0 0;
+    padding:0;
+  }
+  .chip{
+    display:inline-block;
+    padding:8px 14px;
+    font-family:var(--font-mono);
+    font-size:.85rem;
+    font-weight:700;
+    text-decoration:none;
+    color:var(--black);
+  }
+  .chip-cyan{background:var(--cyan)}
+  .chip-pink{background:var(--pink)}
+  .chip-line{
+    background:var(--panel);
+    color:var(--ink);
+    box-shadow:inset 0 0 0 2px var(--line);
+  }
+  .chip:hover{color:var(--black);background:var(--ink)}
+  .chip-cyan:hover{background:var(--pink)}
+  .chip-pink:hover{background:var(--cyan)}
+  /* Index */
+  .index-panel h2,
+  .lower h2{
+    margin:0;
+    font-size:1.9rem;
+    font-weight:900;
+    line-height:1.15;
+    letter-spacing:-.015em;
+  }
+  .index-panel h2{padding-bottom:16px;box-shadow:0 4px 0 var(--pink)}
+  .index-list{
+    list-style:none;
+    margin:0;
+    padding:0;
+  }
+  .index-list li{padding:22px 0;border-bottom:1px solid var(--line)}
+  .index-list li:last-child{border-bottom:0;padding-bottom:2px}
+  .index-list h3{margin:0;font-size:1.2rem;font-weight:800;line-height:1.3}
+  .index-list h3 a{text-decoration:none}
+  .index-list h3 a:hover{color:var(--cyan);text-decoration:underline;text-decoration-color:var(--pink);text-decoration-thickness:3px;text-underline-offset:4px}
+  .row-dek{
+    margin:9px 0 0;
+    font-size:.97rem;
+    line-height:1.6;
+    color:var(--muted);
+  }
+  .row-meta{
+    display:flex;
+    flex-wrap:wrap;
+    gap:6px 18px;
+    margin:12px 0 0;
+    font-family:var(--font-mono);
+    font-size:.8rem;
+    color:var(--cyan);
+  }
+  .row-meta span:last-child{color:var(--pink);font-weight:700}
+  /* Lower panels */
+  .lower p{
+    margin:16px 0 0;
+    font-size:1rem;
+    line-height:1.75;
+    color:var(--body);
+  }
+  .cloud{
+    display:flex;
+    flex-wrap:wrap;
+    gap:12px;
+    list-style:none;
+    margin:22px 0 0;
+    padding:0;
+  }
+  .cloud .chip{font-size:.98rem;padding:11px 18px}
+  /* Footer */
+  footer{margin-top:26px}
+  .foot{
+    display:flex;
+    justify-content:space-between;
+    align-items:flex-end;
+    flex-wrap:wrap;
+    gap:20px 36px;
+    padding:28px 2px 38px;
+  }
+  .foot-brand{
+    margin:0;
+    font-size:2.3rem;
+    font-weight:900;
+    letter-spacing:-.03em;
+    line-height:1;
+  }
+  .foot-brand::after{
+    content:"";
+    display:inline-block;
+    width:12px;height:12px;
+    margin-left:10px;
+    background:var(--pink);
+  }
+  .foot nav{display:flex;gap:8px;margin-top:14px}
+  .foot nav a{
+    font-family:var(--font-mono);
+    font-size:.9rem;
+    font-weight:700;
+    text-decoration:none;
+    color:var(--cyan);
+    padding:8px 12px;
+    box-shadow:inset 0 0 0 2px var(--line);
+  }
+  .foot nav a:hover{color:var(--black);background:var(--cyan)}
+  .colophon{
+    margin:0;
+    max-width:430px;
+    font-family:var(--font-mono);
+    font-size:.9rem;
+    line-height:1.65;
+    color:var(--muted);
+    text-align:right;
+  }
+  /* Responsive */
+  @media (max-width:920px){
+    .layout,.lower{grid-template-columns:1fr}
+    .search{margin-left:0;flex:1 1 260px}
+    .search input{flex:1;min-width:0}
+    .colophon{text-align:left}
+  }
+  @media (max-width:620px){
+    .wrap{padding:0 15px}
+    .topbar{flex-direction:column;align-items:flex-start}
+    .masthead{padding:30px 0 22px}
+    .nav{padding:12px 14px}
+    .nav a{padding:9px 10px}
+    .search{flex-basis:100%}
+    .foot{padding-bottom:30px}
+  }
+</style>
+</head>
+<body>
+<div class="hazard" aria-hidden="true"></div>
+
+<div class="wrap">
+  <header>
+    <div class="topbar">
+      <span>09 December 2026</span>
+      <span>written on android, served from termux</span>
+    </div>
+
+    <div class="masthead">
+      <h1 class="site"><span class="glow">vaibhav</span></h1>
+      <p class="tagline">a newspaper written from a phone</p>
+    </div>
+
+    <nav class="nav" aria-label="Main">
+      <a href="#">Front page</a>
+      <a href="#">About</a>
+      <a href="#">RSS</a>
+      <a href="#" class="signin">Sign in</a>
+      <a href="#" class="join">Join</a>
+      <form class="search" action="#" method="get" role="search">
+        <label class="sr-only" for="site-search">Search the paper</label>
+        <input id="site-search" type="search" name="q" placeholder="Search the paper">
+        <button type="submit">Search</button>
+      </form>
+    </nav>
+  </header>
+
+  <main>
+    <div class="layout">
+      <article class="panel lead" aria-labelledby="lead-title">
+        <p class="kicker">Lead story</p>
+        <h2 id="lead-title">Sample: how this paper is made</h2>
+        <p class="dek">How this paper is made — One static binary, one SQLite file, and a handful of pages rendered on the spot.</p>
+
+        <div class="byline">
+          <span class="avatar" aria-hidden="true">VT</span>
+          <p>Vaibhav Tester, 09 December 2026, 1 min read</p>
+        </div>
+
+        <div class="excerpt">
+          <p>This paper is not assembled in a browser editor and pushed to a host. It is written in plain text, kept in one SQLite file, and rendered by <code>./pocketpress</code> whenever a reader asks for a page — no build step, no database server to nurse.</p>
+          <p>Posts use markdown-lite: headings, paragraphs, links and code, nothing more. That restraint keeps the binary small, the pages fast, and the whole writing environment usable from a phone keyboard in a quiet corner.</p>
+        </div>
+
+        <ul class="tags" aria-label="Tags">
+          <li><a class="chip chip-cyan" href="#">meta</a></li>
+          <li><a class="chip chip-pink" href="#">termux</a></li>
+        </ul>
+      </article>
+
+      <aside class="panel alt index-panel" aria-labelledby="index-title">
+        <h2 id="index-title">The index</h2>
+        <ol class="index-list">
+          <li>
+            <article>
+              <h3><a href="#">Sample: how this paper is made</a></h3>
+              <p class="row-dek">One static binary, one SQLite file, and a handful of pages rendered on the spot.</p>
+              <p class="row-meta"><span>09 December 2026</span><span>meta, termux</span></p>
+            </article>
+          </li>
+          <li>
+            <article>
+              <h3><a href="#">Sample: notes need margins</a></h3>
+              <p class="row-dek">Notes on leaving room to think — white space, slow reading, and pages that do not shout.</p>
+              <p class="row-meta"><span>08 December 2026</span><span>meta, writing</span></p>
+            </article>
+          </li>
+          <li>
+            <article>
+              <h3><a href="#">Writing from Termux</a></h3>
+              <p class="row-dek">A phone, a terminal, and a quiet hour: drafting and publishing without leaving the command line.</p>
+              <p class="row-meta"><span>07 December 2026</span><span>termux, writing</span></p>
+            </article>
+          </li>
+        </ol>
+      </aside>
+    </div>
+
+    <div class="lower">
+      <section class="panel" aria-labelledby="about-title">
+        <h2 id="about-title">About this paper</h2>
+        <p>vaibhav is a small newspaper made with a pocket-sized stack: one static binary, one SQLite file, and pages rendered on the spot from a phone running Termux. No browser build step and no server to babysit — just text, written carefully and served plainly, from anywhere with a signal.</p>
+      </section>
+
+      <section class="panel alt" aria-labelledby="tags-title">
+        <h2 id="tags-title">Tags</h2>
+        <ul class="cloud" aria-label="Tag cloud">
+          <li><a class="chip chip-cyan" href="#">meta</a></li>
+          <li><a class="chip chip-pink" href="#">termux</a></li>
+          <li><a class="chip chip-line" href="#">writing</a></li>
+        </ul>
+      </section>
+    </div>
+  </main>
+
+  <footer>
+    <div class="hazard" aria-hidden="true"></div>
+    <div class="foot">
+      <div>
+        <p class="foot-brand">vaibhav</p>
+        <nav aria-label="Footer">
+          <a href="#">RSS</a>
+          <a href="#">Front page</a>
+        </nav>
+      </div>
+      <p class="colophon">Set in one file, run from a phone, read anywhere. Built for Termux.</p>
+    </div>
+  </footer>
+</div>
+
+<div class="hazard" aria-hidden="true"></div>
+</body>
+</html>

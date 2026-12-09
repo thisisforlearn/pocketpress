@@ -1,0 +1,315 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>vaibhav — a newspaper written from a phone</title>
+<meta name="description" content="vaibhav — a newspaper written from a phone. Written on android, served from termux.">
+<style>
+:root{
+  --bg:#0b0c0e;
+  --bg-soft:#121416;
+  --panel:#3a3f44;
+  --panel-hover:#454b51;
+  --chip:#2f3438;
+  --btn:#4d5359;
+  --hi:#6d747c;
+  --hi-soft:#565d64;
+  --lo:#1b1e21;
+  --lo-deep:#101214;
+  --teal:#007272;
+  --teal-hi:#2a9a9a;
+  --teal-lo:#003f3f;
+  --ink:#f4f5f5;
+  --ink-soft:#d8dfe2;
+  --muted:#c3ccd0;
+  --green:#4ade80;
+  --green-soft:#8ff5b0;
+  --on-green:#06130a;
+  --on-teal:#ffffff;
+  --input-bg:#17191c;
+  --code-bg:#22262a;
+  --line-on-dark:#3a4046;
+  --shadow:rgba(0,0,0,.55);
+  --sans:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+  --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,"Liberation Mono",monospace;
+  --max:980px;
+}
+*{box-sizing:border-box}
+html{overflow-x:clip;background:var(--bg)}
+body{margin:0;overflow-x:clip;background:var(--bg);color:var(--ink-soft);font-family:var(--sans);font-size:17px;line-height:1.65;-webkit-font-smoothing:antialiased}
+a{color:var(--ink);text-decoration:none}
+a:hover{color:var(--green-soft)}
+:focus-visible{outline:2px solid var(--green);outline-offset:3px}
+::selection{background:var(--green);color:var(--on-green)}
+code{font-family:var(--mono);font-size:.88em;color:var(--green-soft);background:var(--code-bg);border-top:1px solid var(--lo);border-left:1px solid var(--lo);border-bottom:1px solid var(--hi-soft);border-right:1px solid var(--hi-soft);padding:.1em .38em;white-space:nowrap}
+.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
+.skip{position:absolute;left:12px;top:-48px;z-index:30;background:var(--green);color:var(--on-green);font-family:var(--mono);font-size:.85rem;font-weight:700;padding:8px 14px}
+.skip:focus{top:12px}
+.wrap{width:min(var(--max),calc(100% - 40px));margin:0 auto}
+
+/* top bar: terminal mono on near-black, separate spans */
+.topbar{border-bottom:1px solid var(--line-on-dark);background:var(--bg-soft);font-family:var(--mono)}
+.topbar-inner{display:flex;justify-content:space-between;align-items:baseline;gap:8px 28px;flex-wrap:wrap;padding:10px 0;font-size:.82rem;line-height:1.45}
+.topbar .date{color:var(--green)}
+.topbar .date::before{content:"$ ";color:var(--muted)}
+.topbar .served{color:var(--muted);text-align:right}
+
+/* masthead: modern minimal scale and space */
+.masthead{padding:62px 0 34px}
+.masthead h1{margin:0;font-size:clamp(4.4rem,13vw,7.8rem);line-height:.95;font-weight:700;letter-spacing:-.055em;color:var(--ink)}
+.masthead h1 a:hover{color:var(--ink)}
+.tagline{margin:14px 0 0;font-size:clamp(1.15rem,2.6vw,1.45rem);line-height:1.4;color:var(--muted)}
+.tagline::before{content:"> ";font-family:var(--mono);font-size:.85em;font-weight:700;color:var(--green)}
+.masthead-rule{height:2px;background:var(--ink);margin-top:34px}
+.masthead-meta{display:flex;justify-content:space-between;gap:6px 24px;flex-wrap:wrap;padding-top:10px;font-family:var(--mono);font-size:.8rem;color:var(--muted)}
+.masthead-meta .live{color:var(--green)}
+
+/* retro bevelled hardware modules inset into the dark page */
+.module{background:var(--panel);border-top:3px solid var(--hi);border-left:3px solid var(--hi);border-bottom:3px solid var(--lo);border-right:3px solid var(--lo);box-shadow:0 0 0 1px var(--bg),0 18px 42px var(--shadow);padding:10px;margin-bottom:30px}
+.strip{display:flex;justify-content:space-between;align-items:baseline;gap:6px 18px;flex-wrap:wrap;background:var(--teal);color:var(--on-teal);border-top:2px solid var(--teal-hi);border-left:2px solid var(--teal-hi);border-bottom:2px solid var(--teal-lo);border-right:2px solid var(--teal-lo);padding:7px 13px;font-weight:700;font-size:1rem;line-height:1.35}
+.strip .strip-note{font-family:var(--mono);font-weight:400;font-size:.8rem;color:var(--on-teal)}
+.module-body{padding:26px 22px 8px}
+
+/* nav module */
+.nav{margin-bottom:30px}
+.nav-row{display:flex;flex-wrap:wrap;align-items:center;gap:10px 8px;padding:8px 4px 2px}
+.nav-label{font-family:var(--mono);font-size:.82rem;color:var(--green);margin-right:4px}
+.nav-links{display:flex;flex-wrap:wrap;align-items:center;gap:8px;list-style:none;margin:0;padding:0}
+.nav-links a{display:inline-block;font-size:.95rem;line-height:1;color:var(--ink);background:var(--btn);border-top:2px solid var(--hi);border-left:2px solid var(--hi);border-bottom:2px solid var(--lo);border-right:2px solid var(--lo);padding:8px 13px}
+.nav-links a:hover{background:var(--panel-hover);color:var(--green-soft)}
+.nav-links a:active{border-top-color:var(--lo);border-left-color:var(--lo);border-bottom-color:var(--hi);border-right-color:var(--hi)}
+.nav-links a.is-current{color:var(--green-soft);font-weight:700}
+.nav-links .join a{background:var(--green);color:var(--on-green);border-top-color:var(--green-soft);border-left-color:var(--green-soft);border-bottom-color:var(--lo-deep);border-right-color:var(--lo-deep);font-weight:700}
+.nav-links .join a:hover{background:var(--green-soft);color:var(--on-green)}
+.search{display:flex;align-items:center;gap:8px;margin-left:auto}
+.search .prompt{font-family:var(--mono);font-weight:700;color:var(--green)}
+.search input{width:190px;max-width:100%;font-family:var(--mono);font-size:.9rem;color:var(--ink);background:var(--input-bg);border-top:2px solid var(--lo-deep);border-left:2px solid var(--lo-deep);border-bottom:2px solid var(--hi-soft);border-right:2px solid var(--hi-soft);padding:8px 10px;border-radius:0}
+.search input::placeholder{color:var(--muted)}
+.search button{font-family:var(--sans);font-size:.92rem;font-weight:700;line-height:1;cursor:pointer;color:var(--ink);background:var(--btn);border-top:2px solid var(--hi);border-left:2px solid var(--hi);border-bottom:2px solid var(--lo);border-right:2px solid var(--lo);padding:10px 15px}
+.search button:hover{background:var(--panel-hover);color:var(--green-soft)}
+.search button:active{border-top-color:var(--lo);border-left-color:var(--lo);border-bottom-color:var(--hi);border-right-color:var(--hi)}
+
+/* lead story */
+.kicker{margin:0 0 12px;font-family:var(--mono);font-size:.85rem;color:var(--green)}
+.kicker::before{content:">> ";color:var(--green-soft)}
+.lead h2{margin:0;font-size:clamp(2rem,5vw,3.1rem);line-height:1.08;font-weight:700;letter-spacing:-.032em;color:var(--ink);max-width:20ch}
+.lead h2 a:hover{color:var(--green-soft);text-decoration:underline;text-underline-offset:4px}
+.dek{margin:16px 0 0;font-size:1.22rem;line-height:1.5;color:var(--ink-soft);max-width:38em}
+.byline{display:flex;align-items:center;gap:13px;flex-wrap:wrap;margin-top:24px;padding:14px 0;border-top:1px solid var(--hi-soft);border-bottom:1px solid var(--hi-soft)}
+.avatar{flex:0 0 auto;width:46px;height:46px;display:grid;place-items:center;background:var(--input-bg);color:var(--green);font-family:var(--mono);font-weight:700;font-size:.95rem;border-top:2px solid var(--hi);border-left:2px solid var(--hi);border-bottom:2px solid var(--lo);border-right:2px solid var(--lo)}
+.byline-text{margin:0;font-size:.92rem;line-height:1.5;color:var(--muted)}
+.byline-text strong{color:var(--ink);font-weight:700}
+.excerpt{margin-top:24px;max-width:44em}
+.excerpt p{margin:0 0 16px;color:var(--ink-soft);line-height:1.75}
+.excerpt p:last-child{margin-bottom:0}
+.tag-row{display:flex;flex-wrap:wrap;align-items:center;gap:9px;margin-top:24px;padding-bottom:18px;font-family:var(--mono);font-size:.84rem;color:var(--muted)}
+.tag{display:inline-block;color:var(--green);background:var(--chip);border-top:2px solid var(--hi);border-left:2px solid var(--hi);border-bottom:2px solid var(--lo);border-right:2px solid var(--lo);padding:4px 10px;line-height:1.3}
+.tag::before{content:"[";color:var(--muted)}
+.tag::after{content:"]";color:var(--muted)}
+.tag:hover{background:var(--green);color:var(--on-green)}
+.tag:hover::before,.tag:hover::after{color:var(--on-green)}
+
+/* index */
+.rows{list-style:none;margin:0;padding:0 0 14px}
+.row{border-bottom:1px solid var(--hi-soft)}
+.row a.story{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 28px;padding:22px 10px;color:var(--ink)}
+.row a.story:hover{background:var(--panel-hover);color:var(--ink)}
+.row h3{margin:0 0 6px;font-size:1.22rem;line-height:1.3;font-weight:700;letter-spacing:-.02em}
+.row a.story:hover h3{color:var(--green-soft);text-decoration:underline;text-underline-offset:3px}
+.row-dek{margin:0;color:var(--muted);font-size:.96rem;line-height:1.6;max-width:38em}
+.row-tags{display:flex;flex-wrap:wrap;gap:7px;margin:11px 0 0}
+.row-meta{text-align:right;font-family:var(--mono);font-size:.82rem;color:var(--muted);white-space:nowrap;padding-top:4px}
+
+/* tags and about */
+.duo{display:grid;grid-template-columns:1fr 1.35fr;gap:30px;align-items:start}
+.duo .module{margin-bottom:0}
+.cloud{display:flex;flex-wrap:wrap;gap:10px;list-style:none;margin:0;padding:0}
+.cloud a{display:inline-flex;align-items:baseline;gap:7px;background:var(--chip);color:var(--ink);border-top:2px solid var(--hi);border-left:2px solid var(--hi);border-bottom:2px solid var(--lo);border-right:2px solid var(--lo);padding:8px 13px;font-size:1rem;line-height:1.2}
+.cloud a .count{font-family:var(--mono);font-size:.78rem;color:var(--green)}
+.cloud a:hover{background:var(--green);color:var(--on-green)}
+.cloud a:hover .count{color:var(--on-green)}
+.duo p{margin:0;color:var(--ink-soft);font-size:.97rem;line-height:1.72}
+.duo p+p{margin-top:14px}
+.duo .module-body{padding-bottom:20px}
+.about strong{color:var(--ink)}
+
+/* footer */
+footer{margin-top:44px;padding-bottom:44px}
+.footer-inner{display:flex;flex-wrap:wrap;align-items:center;gap:14px 24px;padding-top:24px;border-top:2px solid var(--hi)}
+.footer-name{font-size:1.7rem;font-weight:700;letter-spacing:-.04em;color:var(--ink);margin-right:auto}
+.footer-inner nav{display:flex;gap:9px;flex-wrap:wrap}
+.footer-inner nav a{font-family:var(--mono);font-size:.88rem;color:var(--green);background:var(--chip);border-top:2px solid var(--hi);border-left:2px solid var(--hi);border-bottom:2px solid var(--lo);border-right:2px solid var(--lo);padding:7px 12px}
+.footer-inner nav a:hover{background:var(--green);color:var(--on-green)}
+.colophon{margin:18px 0 0;font-size:.95rem;line-height:1.65;color:var(--muted);max-width:42em}
+.status{margin:14px 0 0;font-family:var(--mono);font-size:.8rem;color:var(--green)}
+
+@media(max-width:760px){
+  .duo{grid-template-columns:1fr}
+  .search{width:100%;margin-left:0}
+  .search input{flex:1;width:auto;min-width:0}
+}
+@media(max-width:600px){
+  .wrap{width:calc(100% - 28px)}
+  .masthead{padding:44px 0 28px}
+  .module-body{padding:20px 14px 6px}
+  .row a.story{grid-template-columns:minmax(0,1fr);gap:2px;padding:18px 6px}
+  .row-meta{text-align:left;white-space:normal;padding-top:8px}
+  .topbar-inner{flex-direction:column;gap:2px}
+  .topbar .served{text-align:left}
+  .excerpt code,.about code{white-space:normal;overflow-wrap:anywhere}
+}
+</style>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+<div class="topbar">
+  <div class="wrap topbar-inner">
+    <span class="date">09 December 2026</span>
+    <span class="served">written on android, served from termux</span>
+  </div>
+</div>
+
+<div class="wrap">
+
+  <header class="masthead">
+    <h1><a href="#">vaibhav</a></h1>
+    <p class="tagline">a newspaper written from a phone</p>
+    <div class="masthead-rule" aria-hidden="true"></div>
+    <div class="masthead-meta">
+      <span class="live">[ ok ] serving ~/vaibhav</span>
+      <span>09 December 2026</span>
+    </div>
+  </header>
+
+  <nav class="module nav" aria-label="Main">
+    <div class="nav-row">
+      <span class="nav-label" aria-hidden="true">$ cd ~/vaibhav/</span>
+      <ul class="nav-links">
+        <li><a class="is-current" href="#" aria-current="page">Front page</a></li>
+        <li><a href="#about">About</a></li>
+        <li><a href="#">RSS</a></li>
+        <li><a href="#">Sign in</a></li>
+        <li class="join"><a href="#">Join</a></li>
+      </ul>
+      <form class="search" role="search" action="#" method="get">
+        <label class="sr-only" for="site-search">Search the paper</label>
+        <span class="prompt" aria-hidden="true">$</span>
+        <input id="site-search" type="search" name="q" placeholder="Search the paper" autocomplete="off">
+        <button type="submit">Search</button>
+      </form>
+    </div>
+  </nav>
+
+  <main id="main">
+
+    <article class="module lead" aria-label="Lead story">
+      <div class="strip">
+        <span>Front page — Lead story</span>
+        <span class="strip-note">$ cat story.md</span>
+      </div>
+      <div class="module-body">
+        <p class="kicker">lead story</p>
+        <h2><a href="#">Sample: how this paper is made</a></h2>
+        <p class="dek">How this paper is made — One static binary, one SQLite file, and a handful of pages rendered on the spot.</p>
+
+        <div class="byline">
+          <span class="avatar" aria-hidden="true">VT</span>
+          <p class="byline-text"><strong>Vaibhav Tester</strong>, 09 December 2026, 1 min read</p>
+        </div>
+
+        <div class="excerpt">
+          <p>This paper starts as plain text, written on a phone and pushed through a terminal. There is no build step standing between a note and the front page: a story is written in <code>markdown-lite</code> — headings, paragraphs, links and code, nothing fancier — and rendered to plain HTML the moment it is requested.</p>
+          <p>On the phone it is just <code>./pocketpress</code> in Termux: one static binary, one SQLite file, and a handful of pages rendered on the spot. That keeps the whole paper easy to copy, easy to back up, and easy to serve from the same device it was written on.</p>
+        </div>
+
+        <p class="tag-row"><span>tags:</span><a class="tag" href="#tags">meta</a><a class="tag" href="#tags">termux</a></p>
+      </div>
+    </article>
+
+    <section class="module" aria-labelledby="index-heading">
+      <div class="strip">
+        <span id="index-heading">The index</span>
+        <span class="strip-note">3 stories — newest first</span>
+      </div>
+      <div class="module-body">
+        <ul class="rows">
+          <li class="row">
+            <a class="story" href="#">
+              <div>
+                <h3>Sample: how this paper is made</h3>
+                <p class="row-dek">One static binary, one SQLite file, and a handful of pages rendered on the spot.</p>
+                <p class="row-tags"><span class="tag">meta</span><span class="tag">termux</span></p>
+              </div>
+              <span class="row-meta">09 December 2026</span>
+            </a>
+          </li>
+          <li class="row">
+            <a class="story" href="#">
+              <div>
+                <h3>Sample: notes need margins</h3>
+                <p class="row-dek">Notes need time to settle. On margins, drafts, and giving a thought room to become a sentence.</p>
+                <p class="row-tags"><span class="tag">meta</span><span class="tag">writing</span></p>
+              </div>
+              <span class="row-meta">08 December 2026</span>
+            </a>
+          </li>
+          <li class="row">
+            <a class="story" href="#">
+              <div>
+                <h3>Writing from Termux</h3>
+                <p class="row-dek">Writing, editing and publishing from a terminal on Android — no laptop required.</p>
+                <p class="row-tags"><span class="tag">termux</span><span class="tag">writing</span></p>
+              </div>
+              <span class="row-meta">06 December 2026</span>
+            </a>
+          </li>
+        </ul>
+      </div>
+    </section>
+
+    <div class="duo">
+      <section class="module" id="tags" aria-labelledby="tags-heading">
+        <div class="strip">
+          <span id="tags-heading">Tags</span>
+          <span class="strip-note">$ ls ./tags/</span>
+        </div>
+        <div class="module-body">
+          <ul class="cloud">
+            <li><a href="#">meta <span class="count">2</span></a></li>
+            <li><a href="#">termux <span class="count">2</span></a></li>
+            <li><a href="#">writing <span class="count">2</span></a></li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="module about" id="about" aria-labelledby="about-heading">
+        <div class="strip">
+          <span id="about-heading">About this paper</span>
+          <span class="strip-note">$ cat about.txt</span>
+        </div>
+        <div class="module-body">
+          <p><strong>vaibhav</strong> is a newspaper written from a phone — drafted, edited and published in Termux on Android, then served from the same device. It runs as <code>./pocketpress</code>, one static binary reading one SQLite file and rendering each page when it is requested.</p>
+          <p>No build step and no folder of generated pages to keep in sync. Just plain text in, a page out — ready to read anywhere.</p>
+        </div>
+      </section>
+    </div>
+
+  </main>
+
+  <footer>
+    <div class="footer-inner">
+      <span class="footer-name">vaibhav</span>
+      <nav aria-label="Footer">
+        <a href="#">RSS</a>
+        <a href="#">Front page</a>
+      </nav>
+    </div>
+    <p class="colophon">Set in one file, run from a phone, read anywhere. Built for Termux.</p>
+    <p class="status">$ ./pocketpress — written on android, served from termux</p>
+  </footer>
+
+</div>
+</body>
+</html>

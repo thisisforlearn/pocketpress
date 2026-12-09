@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>pocketpress — 12 design candidates</title>
+<style>
+  :root {
+    color-scheme: light dark;
+    --bg: #f4f1ea; --panel: #fffdf7; --ink: #1c1814; --muted: #6b6252;
+    --rule: #d8cfba; --accent: #9e2b20;
+    --serif: Georgia, "Times New Roman", serif;
+    --sans: system-ui, "Segoe UI", Roboto, Arial, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  html, body { overflow-x: clip; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font-family: var(--sans); }
+  .wrap { max-width: 1080px; margin: 0 auto; padding: 40px 20px 64px; }
+  h1 { font-family: var(--serif); font-size: clamp(30px, 5vw, 46px); margin: 0 0 8px; }
+  .sub { color: var(--muted); margin: 0 0 36px; font-size: 16px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 18px; }
+  .card { background: var(--panel); border: 1px solid var(--rule); border-radius: 12px; padding: 20px; }
+  .num { font-size: 13px; color: var(--accent); font-weight: 700; }
+  .card h2 { margin: 6px 0 8px; font-size: 21px; }
+  .card p { margin: 0 0 14px; color: var(--muted); font-size: 14.5px; line-height: 1.5; }
+  .meta { font-size: 12.5px; color: var(--muted); margin-bottom: 14px; }
+  .card a.open { display: inline-block; background: var(--ink); color: var(--panel); text-decoration: none;
+                 padding: 9px 16px; border-radius: 8px; font-size: 14.5px; font-weight: 600; }
+  .card a:focus-visible, .card a:hover { outline: 2px solid var(--accent); outline-offset: 2px; }
+  footer { margin-top: 44px; color: var(--muted); font-size: 13.5px; border-top: 1px solid var(--rule); padding-top: 18px; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #171410; --panel: #211c16; --ink: #f0e9da; --muted: #a79c86; --rule: #3d362a; }
+  }
+</style>
+</head>
+<body>
+<main class="wrap">
+  <h1>pocketpress — pick a design</h1>
+  <p class="sub">12 completely different front-page designs, identical sample content so you can compare fairly.
+  Open one, browse it on desktop and phone widths, then tell me the number you want wired into pocketpress.</p>
+  <div class="grid">
+    <div class="card"><div class="num">01</div><h2>Terminal Dark</h2>
+      <p>Near-black hacker console: phosphor green mono type, ASCII borders, <code>$</code> prompts, file-path nav.</p>
+      <div class="meta">23.2 KB single file · no external resources</div>
+      <a class="open" href="01-terminal-dark/index.html">Open design 01</a></div>
+    <div class="card"><div class="num">02</div><h2>Modern Minimal</h2>
+      <p>White, whitespace-led, one blue accent, sticky translucent nav. The clean 2025 blog look.</p>
+      <div class="meta">14.5 KB single file · no external resources</div>
+      <a class="open" href="02-modern-minimal/index.html">Open design 02</a></div>
+    <div class="card"><div class="num">03</div><h2>Brutalist</h2>
+      <p>Stark white, 3px black borders, hard offset shadows, hazard-yellow blocks, huge type.</p>
+      <div class="meta">13.6 KB single file · no external resources</div>
+      <a class="open" href="03-brutalist/index.html">Open design 03</a></div>
+    <div class="card"><div class="num">04</div><h2>Playful Pastel</h2>
+      <p>Warm cream, candy colours, chunky borders, tilted tag pills and a sticker avatar.</p>
+      <div class="meta">13.3 KB single file · no external resources</div>
+      <a class="open" href="04-playful-pastel/index.html">Open design 04</a></div>
+    <div class="card"><div class="num">05</div><h2>Swiss Grid</h2>
+      <p>Strict International Typographic grid, Helvetica, Swiss red, numbered index, asymmetric columns.</p>
+      <div class="meta">14.5 KB single file · no external resources</div>
+      <a class="open" href="05-swiss-grid/index.html">Open design 05</a></div>
+    <div class="card"><div class="num">06</div><h2>Zen Japanese</h2>
+      <p>Washi paper, ink and indigo, hanko stamp, vertical side label, enormous quiet whitespace.</p>
+      <div class="meta">16.1 KB single file · no external resources</div>
+      <a class="open" href="06-zen-japanese/index.html">Open design 06</a></div>
+    <div class="card"><div class="num">07</div><h2>Cyberpunk Neon</h2>
+      <p>Charcoal dark, solid neon pink and cyan, clipped-corner panels, hazard stripes, glowing masthead.</p>
+      <div class="meta">13.5 KB single file · no external resources</div>
+      <a class="open" href="07-cyberpunk-neon/index.html">Open design 07</a></div>
+    <div class="card"><div class="num">08</div><h2>Cozy Coffeehouse</h2>
+      <p>Toasted-brown noticeboard: dashed links, taped lead card, soft cards, hand-drawn cup doodle.</p>
+      <div class="meta">14.8 KB single file · no external resources</div>
+      <a class="open" href="08-cozy-coffeehouse/index.html">Open design 08</a></div>
+    <div class="card"><div class="num">09</div><h2>Cosmic Dark</h2>
+      <p>Observatory at night: navy starfield dots, frosted glass cards, moon phases, amber links.</p>
+      <div class="meta">13.0 KB single file · no external resources</div>
+      <a class="open" href="09-cosmic-dark/index.html">Open design 09</a></div>
+    <div class="card"><div class="num">10</div><h2>Retro 90s Web</h2>
+      <p>Honest 1996 revival: grey bevels, Times, navy links, teal bar, decorative visitor counter.</p>
+      <div class="meta">13.0 KB single file · no external resources</div>
+      <a class="open" href="10-retro-90s/index.html">Open design 10</a></div>
+    <div class="card"><div class="num">11</div><h2>Y2K Chrome</h2>
+      <p>Silver bevel panels built from borders only, electric lime, HUD corner brackets, media-player modules.</p>
+      <div class="meta">22.4 KB single file · no external resources</div>
+      <a class="open" href="11-y2k-chrome/index.html">Open design 11</a></div>
+    <div class="card"><div class="num">12</div><h2>Glossy Magazine</h2>
+      <p>Fashion editorial: Didot-like serif masthead, magazine red, cover-lines, pull-quoted about.</p>
+      <div class="meta">20.0 KB single file · no external resources</div>
+      <a class="open" href="12-glossy-magazine/index.html">Open design 12</a></div>
+  </div>
+  <h2 style="font-family: var(--serif); font-size: 28px; margin: 48px 0 6px;">Hybrids — minimal × terminal × retro</h2>
+  <p class="sub" style="margin-bottom: 22px;">Ten remixes of designs 01, 02 and 10 in different combinations.</p>
+  <div class="grid">
+    <div class="card"><div class="num">13</div><h2>Minimal Terminal Light</h2>
+      <p>White minimal layout, mono terminal type, green accents, <code>$</code> prompts and <code>[tag]</code> pills.</p>
+      <div class="meta">15.9 KB single file · no external resources</div>
+      <a class="open" href="13-minimal-terminal-light/index.html">Open design 13</a></div>
+    <div class="card"><div class="num">14</div><h2>Minimal Retro Light</h2>
+      <p>Airy minimal skeleton with teal strip, bevelled boxes, navy links and serif lead body.</p>
+      <div class="meta">15.6 KB single file · no external resources</div>
+      <a class="open" href="14-minimal-retro-light/index.html">Open design 14</a></div>
+    <div class="card"><div class="num">15</div><h2>Terminal Retro CRT</h2>
+      <p>Grey 90s desktop, bevelled OS windows, lead story sunk into an amber CRT screen in a monitor housing.</p>
+      <div class="meta">17.5 KB single file · no external resources</div>
+      <a class="open" href="15-terminal-retro-crt/index.html">Open design 15</a></div>
+    <div class="card"><div class="num">16</div><h2>Triple Mix Light</h2>
+      <p>All three balanced: minimal whitespace, terminal mono + green, retro bevelled buttons and teal strip.</p>
+      <div class="meta">14.1 KB single file · no external resources</div>
+      <a class="open" href="16-triple-mix-light/index.html">Open design 16</a></div>
+    <div class="card"><div class="num">17</div><h2>Paper Terminal</h2>
+      <p>The terminal inverted on cream paper: ruled lines, dark-green mono text, perforated lead card.</p>
+      <div class="meta">17.4 KB single file · no external resources</div>
+      <a class="open" href="17-paper-terminal/index.html">Open design 17</a></div>
+    <div class="card"><div class="num">18</div><h2>Dark Minimal Terminal</h2>
+      <p>Near-black minimal airiness with sans headlines; every detail in mono green.</p>
+      <div class="meta">15.7 KB single file · no external resources</div>
+      <a class="open" href="18-dark-minimal-terminal/index.html">Open design 18</a></div>
+    <div class="card"><div class="num">19</div><h2>Retro Minimal Pop</h2>
+      <p>Minimal white skeleton, retro teal/navy/yellow pop blocks, bevelled chips, Times lead body.</p>
+      <div class="meta">16.3 KB single file · no external resources</div>
+      <a class="open" href="19-retro-minimal-pop/index.html">Open design 19</a></div>
+    <div class="card"><div class="num">20</div><h2>Terminal Modern Clean</h2>
+      <p>Dark terminal colours, premium modern execution: sans headlines, soft panels, mono meta only.</p>
+      <div class="meta">16.1 KB single file · no external resources</div>
+      <a class="open" href="20-terminal-modern-clean/index.html">Open design 20</a></div>
+    <div class="card"><div class="num">21</div><h2>Triple Mix Dark</h2>
+      <p>All three, dark: minimal structure, terminal-green mono, retro grey bevelled modules with teal strips.</p>
+      <div class="meta">17.6 KB single file · no external resources</div>
+      <a class="open" href="21-triple-mix-dark/index.html">Open design 21</a></div>
+    <div class="card"><div class="num">22</div><h2>Soft Retro Terminal</h2>
+      <p>Retro grey desktop, bevelled white panel, minimal manners — amber terminal screen for the lead story only.</p>
+      <div class="meta">13.6 KB single file · no external resources</div>
+      <a class="open" href="22-soft-retro-terminal/index.html">Open design 22</a></div>
+  </div>
+  <footer>Every design: one self-contained HTML file, system fonts only, zero downloads beyond the page itself —
+  same speed budget as the current pocketpress. The winner gets wired into the Rust binary (front page, articles, notes, admin).</footer>
+</main>
+</body>
+</html>
