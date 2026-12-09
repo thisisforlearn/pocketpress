@@ -24,10 +24,13 @@ Then run it and open the setup page:
 
 ```sh
 pocketpress                      # serves http://127.0.0.1:8080
+pocketpress --port 9000          # ...on another port if 8080 is busy
+                                 # (or run plain `pocketpress` in a terminal and
+                                 # it will ask you to pick a new port)
 # first visit: http://127.0.0.1:8080/setup  -> create the admin account
 ```
 
-Options: `install.sh --from-source`, `--version v0.2.0`, `--prefix DIR`
+Options: `install.sh --from-source`, `--version v0.2.1`, `--prefix DIR`
 (env equivalents: `BLOG_INSTALL_MODE`, `BLOG_VERSION`, `BLOG_PREFIX`, `BLOG_REPO=owner/repo`).
 Run the downloaded script with `./install.sh` and it will ask which path you want;
 when piped through `curl | sh` it defaults to the prebuilt binary.
@@ -70,6 +73,7 @@ on x86_64, `generic` on ARMv7) — so a binary built on one machine runs on ever
 ```sh
 pocketpress
 BLOG_ADDR=127.0.0.1:8080 BLOG_DATA=./data pocketpress   # the defaults, spelled out
+pocketpress --port 9000                                # same, port chosen by flag (flags beat env)
 ```
 
 | Env var | Default | Meaning |
@@ -181,7 +185,8 @@ touched — so updating is safe. Back up first if you are cautious by nature (se
 ## Troubleshooting
 
 - **“Address already in use” / port in use** — another `pocketpress` (or anything else) is
-  already on `BLOG_ADDR`. Stop it, or pick another port: `BLOG_ADDR=127.0.0.1:8081 pocketpress`.
+  already on `BLOG_ADDR`. Stop it, or pick another port: `pocketpress --port 8081`
+  (run interactively and pocketpress will offer you the next free port itself).
 - **`Exec format error` when running the binary** — wrong build for this device. The classic
   case: a `*-unknown-linux-gnu` binary on Termux/Android. Reinstall and let the installer
   choose the `*-linux-android` target, or download the matching asset from the table above.
@@ -193,7 +198,7 @@ touched — so updating is safe. Back up first if you are cautious by nature (se
   (`cloudflared tunnel --url http://127.0.0.1:8080` for a quick test) rather than opening
   the port to the LAN.
 - **Installer cannot find the latest release** — pass an explicit version:
-  `install.sh --version v0.2.0` (version strings work with or without the leading `v`).
+  `install.sh --version v0.2.1` (version strings work with or without the leading `v`).
 
 ## Honest notes
 

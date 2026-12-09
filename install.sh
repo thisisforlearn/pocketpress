@@ -13,7 +13,7 @@ set -eu
 # --- VARS (single block; env overrides win) ---------------------------------
 REPO_OWNER="thisisforlearn"
 REPO_NAME="pocketpress"
-VERSION="latest"          # "latest" or a tag like "v0.2.0" (leading v optional)
+VERSION="latest"          # "latest" or a tag like "v0.2.1" (leading v optional)
 # -----------------------------------------------------------------------------
 
 if [ -n "${BLOG_REPO:-}" ]; then
@@ -72,7 +72,7 @@ while [ $# -gt 0 ]; do
             MODE_SET=1
             ;;
         --version)
-            [ $# -ge 2 ] || die "--version needs a value (e.g. --version v0.2.0)"
+            [ $# -ge 2 ] || die "--version needs a value (e.g. --version v0.2.1)"
             VERSION="$2"
             shift
             ;;
@@ -287,7 +287,7 @@ install_prebuilt() {
                 TAG="$(sed -n 's/.*"name"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' "$TMP_WORK/tags.json" | head -n 1)"
             fi
         fi
-        [ -n "$TAG" ] || die "could not resolve the latest pocketpress version from GitHub (the release may still be building -- give it a few minutes), or pass --version v0.2.0 explicitly, or install with --from-source"
+        [ -n "$TAG" ] || die "could not resolve the latest pocketpress version from GitHub (the release may still be building -- give it a few minutes), or pass --version v0.2.1 explicitly, or install with --from-source"
     else
         TAG="$(normalise_tag "$VERSION")"
     fi
@@ -432,6 +432,10 @@ cat <<'EOF'
 Run it (binds 127.0.0.1:8080 by default, data in ./data):
 
   pocketpress
+
+  # pick a different port if 8080 is busy (flags override BLOG_ADDR;
+  # in a terminal, just running pocketpress will ask you to choose):
+  pocketpress --port 9000
 
   # overrides, if you need them:
   BLOG_ADDR=127.0.0.1:8080 BLOG_DATA=./data pocketpress

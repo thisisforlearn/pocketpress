@@ -3306,7 +3306,73 @@ fn handle_connection(mut stream: std::net::TcpStream, app: Arc<App>) {
 }
 
 fn main() {
-    let addr = std::env::var("BLOG_ADDR").unwrap_or_else(|_| "127.0.0.1:8080".to_string());
+    // ---- CLI options: --port / --addr / --help (flags override BLOG_ADDR) ----
+    let mut cli_port: Option<u16> = None;
+    let mut cli_addr: Option<String> = None;
+    let mut args = std::env::args().skip(1);
+    while let Some(a) = args.next() {
+        if a == "-h" || a == "--help" {
+            println!(
+                "pocketpress - a newspaper blog in one binary\n\nUSAGE:\n  pocketpress [--port N] [--addr HOST:PORT]\n\nOPTIONS:\n  --port N         port to listen on (default 8080). If it is busy and\n                   you are in a terminal, pocketpress asks for another.\n  --addr HOST:PORT full listen address (default 127.0.0.1:8080)\n  -h, --help       show this help\n\nENVIRONMENT:\n  BLOG_ADDR=HOST:PORT    same as --addr (a flag overrides the env var)\n  BLOG_DATA=DIR          data directory (default ./data)\n  BLOG_MAX_UPLOAD_MB=N   upload size cap in MB (default 25)\n\nExamples:\n  pocketpress --port 9000\n  BLOG_ADDR=127.0.0.1:3000 pocketpress\n"
+            );
+            return;
+        } else if a == "--port" {
+            match args.next().and_then(|v| v.parse::<u16>().ok()).filter(|p| *p > 0) {
+                Some(p) => cli_port = Some(p),
+                None => {
+                    eprintln!("--port needs a number between 1 and 65535");
+                    std::process::exit(2);
+                }
+            }
+        } else if let Some(v) = a.strip_prefix("--port=") {
+            match v.parse::<u16>().ok().filter(|p| *p > 0) {
+                Some(p) => cli_port = Some(p),
+                None => {
+                    eprintln!("--port needs a number between 1 and 65535");
+                    std::process::exit(2);
+                }
+            }
+        } else if a == "--addr" {
+            match args.next() {
+                Some(v) => cli_addr = Some(v),
+                None => {
+                    eprintln!("--addr needs a HOST:PORT value");
+                    std::process::exit(2);
+                }
+            }
+        } else if let Some(v) = a.strip_prefix("--addr=") {
+            cli_addr = Some(v.to_string());
+        } else {
+            eprintln!("unknown argument: {}\ntry: pocketpress --help", a);
+            std::process::exit(2);
+        }
+    }
+    // Resolve listen host/port: --addr > BLOG_ADDR > 127.0.0.1:8080,
+    // with --port overriding just the port part.
+    let chosen = cli_addr
+        .or_else(|| std::env::var("BLOG_ADDR").ok().filter(|s| !s.trim().is_empty()))
+        .unwrap_or_else(|| "127.0.0.1:8080".to_string());
+    let (host, mut port): (String, u16) = match chosen.rsplit_once(':') {
+        Some((h, p)) => match p.parse::<u16>() {
+            Ok(p) if p > 0 => (h.to_string(), p),
+            _ => {
+                eprintln!("could not parse a port from address '{}' (expected HOST:PORT)", chosen);
+                std::process::exit(2);
+            }
+        },
+        None => match chosen.trim().parse::<u16>() {
+            Ok(p) if p > 0 => ("127.0.0.1".to_string(), p),
+            _ => {
+                eprintln!("could not parse address '{}' (expected HOST:PORT or a port number)", chosen);
+                std::process::exit(2);
+            }
+        },
+    };
+    if let Some(p) = cli_port {
+        port = p;
+    }
+    // For TcpListener::bind((host, port)) an IPv6 host wants no brackets.
+    let bind_host = host.trim_start_matches('[').trim_end_matches(']').to_string();
     let data_dir = std::env::var("BLOG_DATA").unwrap_or_else(|_| "./data".to_string());
     let max_mb: u64 = std::env::var("BLOG_MAX_UPLOAD_MB")
         .ok()
@@ -3336,14 +3402,79 @@ fn main() {
         std::process::exit(1);
     }
 
-    let listener = match TcpListener::bind(&addr) {
-        Ok(l) => l,
-        Err(e) => {
-            eprintln!("could not bind {}: {}", addr, e);
-            std::process::exit(1);
+    // Bind, offering another port if the chosen one is taken. In a
+    // terminal we ask interactively (Enter accepts the next free port
+    // we probed); non-interactive runs print the suggestion and exit.
+    use std::io::IsTerminal as _;
+    let interactive = std::io::stdin().is_terminal();
+    let listener = loop {
+        match TcpListener::bind((bind_host.as_str(), port)) {
+            Ok(l) => break l,
+            Err(e) if e.kind() == std::io::ErrorKind::AddrInUse => {
+                let mut suggestion: Option<u16> = None;
+                let mut probe = port.saturating_add(1);
+                while probe < port.saturating_add(50) && probe < 65535 {
+                    if TcpListener::bind((bind_host.as_str(), probe)).is_ok() {
+                        suggestion = Some(probe);
+                        break;
+                    }
+                    probe += 1;
+                }
+                eprintln!(
+                    "port {} on {} is already in use (another pocketpress instance or app is running there?).",
+                    port, host
+                );
+                if !interactive {
+                    match suggestion {
+                        Some(s) => eprintln!("run again with:  pocketpress --port {}", s),
+                        None => eprintln!("run again with:  pocketpress --port <free port>"),
+                    }
+                    std::process::exit(1);
+                }
+                loop {
+                    use std::io::Write as _;
+                    match suggestion {
+                        Some(s) => print!("\nEnter a new port [{}] (or 'q' to quit): ", s),
+                        None => print!("\nEnter a new port (or 'q' to quit): "),
+                    }
+                    let _ = std::io::stdout().flush();
+                    let mut line = String::new();
+                    if std::io::stdin().read_line(&mut line).is_err() {
+                        std::process::exit(1);
+                    }
+                    let line = line.trim();
+                    if line.eq_ignore_ascii_case("q") || line.eq_ignore_ascii_case("quit") {
+                        eprintln!("aborted.");
+                        std::process::exit(1);
+                    }
+                    if line.is_empty() {
+                        if let Some(s) = suggestion {
+                            port = s;
+                            break;
+                        }
+                        continue;
+                    }
+                    match line.parse::<u16>() {
+                        Ok(p) if p > 0 => {
+                            port = p;
+                            break;
+                        }
+                        _ => eprintln!("please enter a number between 1 and 65535, or 'q'"),
+                    }
+                }
+            }
+            Err(e) => {
+                eprintln!("could not bind {}:{}: {}", host, port, e);
+                std::process::exit(1);
+            }
         }
     };
-    eprintln!("pocketpress listening on http://{}", addr);
+    let display_addr = if bind_host.contains(':') {
+        format!("[{}]:{}", bind_host, port)
+    } else {
+        format!("{}:{}", bind_host, port)
+    };
+    eprintln!("pocketpress listening on http://{}", display_addr);
     eprintln!("data dir: {}", data_path.display());
 
     for stream in listener.incoming() {
