@@ -1,0 +1,97 @@
+# GitLab mirror CI.
+#
+# This repository is mirrored to GitLab (see README.md), but GitHub
+# Releases are the canonical source of prebuilt binaries: the GitHub
+# Actions workflow (.github/workflows/release.yml) builds all five
+# targets including Android. This pipeline is a minimal mirror so tags
+# pushed to GitLab still produce Linux tarballs as job artifacts, and a
+# GitLab Release too when a CI_SERVER_TOKEN is configured.
+
+stages:
+  - build
+  - release
+
+variables:
+  CARGO_HOME: "$CI_PROJECT_DIR/.cargo"
+  # The lockfile may not be committed in a fresh mirror; do not pass --locked.
+
+build:x86_64-unknown-linux-gnu:
+  image: rust:1-bookworm
+  stage: build
+  rules:
+    - if: '$CI_COMMIT_TAG'
+  script:
+    - cargo build --release
+    - |
+      set -eu
+      VERSION="${CI_COMMIT_TAG#v}"
+      TARGET="x86_64-unknown-linux-gnu"
+      ASSET="mewothis-${VERSION}-${TARGET}.tar.gz"
+      rm -rf dist staging
+      mkdir -p dist staging
+      cp target/release/mewothis staging/mewothis
+      chmod +x staging/mewothis
+      cp README.md staging/README.md
+      EXTRA=""
+      if [ -f LICENSE ]; then cp LICENSE staging/LICENSE; EXTRA="LICENSE"; fi
+      if [ -f LICENSE.md ]; then cp LICENSE.md staging/LICENSE.md; EXTRA="$EXTRA LICENSE.md"; fi
+      tar -czf "dist/$ASSET" -C staging mewothis README.md $EXTRA
+      (cd dist && sha256sum "$ASSET" > sha256sums.txt)
+      ls -l dist
+  artifacts:
+    name: "mewothis-$CI_COMMIT_TAG-x86_64-unknown-linux-gnu"
+    paths:
+      - dist/
+    expire_in: 1 week
+
+# Runs only where an arm64 runner exists. Adjust the tag to your runner's
+# tag (on gitlab.com SaaS, e.g. "saas-linux-arm64-medium"). The ARM64
+# runner's native target is aarch64-unknown-linux-gnu, so a plain
+# `cargo build --release` produces the right binary.
+build:aarch64-unknown-linux-gnu:
+  image: rust:1-bookworm
+  stage: build
+  tags:
+    - arm64
+  rules:
+    - if: '$CI_COMMIT_TAG'
+  script:
+    - cargo build --release
+    - |
+      set -eu
+      VERSION="${CI_COMMIT_TAG#v}"
+      TARGET="aarch64-unknown-linux-gnu"
+      ASSET="mewothis-${VERSION}-${TARGET}.tar.gz"
+      rm -rf dist staging
+      mkdir -p dist staging
+      cp target/release/mewothis staging/mewothis
+      chmod +x staging/mewothis
+      cp README.md staging/README.md
+      EXTRA=""
+      if [ -f LICENSE ]; then cp LICENSE staging/LICENSE; EXTRA="LICENSE"; fi
+      if [ -f LICENSE.md ]; then cp LICENSE.md staging/LICENSE.md; EXTRA="$EXTRA LICENSE.md"; fi
+      tar -czf "dist/$ASSET" -C staging mewothis README.md $EXTRA
+      (cd dist && sha256sum "$ASSET" > sha256sums.txt)
+      ls -l dist
+  artifacts:
+    name: "mewothis-$CI_COMMIT_TAG-aarch64-unknown-linux-gnu"
+    paths:
+      - dist/
+    expire_in: 1 week
+
+# Best-effort mirror release. Without CI_SERVER_TOKEN this job is skipped
+# by the rule below and the build artifacts above are the deliverable --
+# the pipeline still succeeds. Tarballs stay canonical on GitHub Releases.
+release:gitlab:
+  image: registry.gitlab.com/gitlab-org/release-cli:latest
+  stage: release
+  needs:
+    - job: build:x86_64-unknown-linux-gnu
+      artifacts: true
+    - job: build:aarch64-unknown-linux-gnu
+      artifacts: true
+  rules:
+    - if: '$CI_COMMIT_TAG && $CI_SERVER_TOKEN'
+  script:
+    - release-cli create --name "mewothis $CI_COMMIT_TAG" --tag-name "$CI_COMMIT_TAG" --description "Mirrors the GitHub Release of the same tag. Canonical prebuilt binaries (including Android targets) are attached to the GitHub Release; this GitLab release carries the Linux tarballs from this pipeline's build artifacts."
+  allow_failure: true

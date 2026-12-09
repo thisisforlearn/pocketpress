@@ -1,0 +1,24 @@
+[
+ {
+  "shape": "Broadsheet Front",
+  "theme": "newsprint",
+  "hero": "Stage masthead plus lead story",
+  "nav": "masthead double rule",
+  "footer": "colophon",
+  "imagery": "none initials avatars admin uploads",
+  "sections": [
+   "front",
+   "article",
+   "notes",
+   "tags",
+   "search",
+   "rss",
+   "admin"
+  ],
+  "signature": "comments as margin notes beside article",
+  "waived": "newsprint webfonts replaced by system serif for zero-download Termux speed",
+  "prompt": "personal blog vaibhav newspaper android termux rust sqlite",
+  "date": "2026-12-09",
+  "mode": "build"
+ }
+]

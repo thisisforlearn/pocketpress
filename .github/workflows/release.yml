@@ -1,0 +1,215 @@
+name: Release
+
+# Prebuilt binaries are built for every v* tag and published as a GitHub
+# Release. Manual runs (workflow_dispatch) build the same matrix but only
+# upload workflow artifacts -- they do not cut a GitHub Release.
+#
+# target-cpu mapping (RUSTFLAGS below). CI never uses target-cpu=native:
+# a CI runner's CPU says nothing about the user's phone/server. "native"
+# is reserved for local build-from-source (see install.sh).
+#   aarch64-*                 -> cortex-a53   (widely-supported ARMv8 phones/boards)
+#   armv7-unknown-linux-gnueabihf -> generic  (conservative baseline)
+#   x86_64-*                  -> x86-64-v2    (SSE4.2/POPCNT-era baseline, not native)
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version without leading v (blank = version from Cargo.toml). Dispatch builds are artifacts only, not a GitHub Release."
+        required: false
+        type: string
+        default: ""
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build (${{ matrix.target }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target: aarch64-unknown-linux-gnu
+            rustflags: "-C target-cpu=cortex-a53"
+            apt: "gcc-aarch64-linux-gnu"
+          - target: armv7-unknown-linux-gnueabihf
+            rustflags: "-C target-cpu=generic"
+            apt: "gcc-arm-linux-gnueabihf"
+          - target: x86_64-unknown-linux-gnu
+            rustflags: "-C target-cpu=x86-64-v2"
+            apt: ""
+          - target: aarch64-linux-android
+            rustflags: "-C target-cpu=cortex-a53"
+            apt: ""
+          - target: x86_64-linux-android
+            rustflags: "-C target-cpu=x86-64-v2"
+            apt: ""
+
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Determine version
+        id: version
+        env:
+          INPUT_VERSION: ${{ inputs.version }}
+        run: |
+          set -eu
+          if [ "${{ github.ref_type }}" = "tag" ]; then
+            VERSION="${GITHUB_REF_NAME#v}"
+          elif [ -n "${INPUT_VERSION:-}" ]; then
+            VERSION="${INPUT_VERSION#v}"
+          else
+            VERSION="$(sed -n 's/^version[[:space:]]*=[[:space:]]*"\([^"]*\)".*/\1/p' Cargo.toml | head -n 1)"
+          fi
+          if [ -z "${VERSION:-}" ]; then
+            VERSION="0.0.0"
+          fi
+          echo "Version: $VERSION"
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+
+      - name: Install Rust (stable)
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+
+      - name: Add target explicitly
+        run: rustup target add "${{ matrix.target }}"
+
+      - name: Cache Cargo registry and build output
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: ${{ runner.os }}-cargo-${{ matrix.target }}-${{ hashFiles('**/Cargo.lock') }}
+          restore-keys: |
+            ${{ runner.os }}-cargo-${{ matrix.target }}-
+            ${{ runner.os }}-cargo-
+
+      - name: Install cross linker (Linux GNU targets)
+        if: matrix.apt != ''
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends ${{ matrix.apt }}
+
+      - name: Install Android NDK (Android targets)
+        if: contains(matrix.target, 'linux-android')
+        id: ndk
+        uses: nttld/setup-ndk@v1
+        with:
+          ndk-version: r26
+          add-to-path: false
+
+      - name: Build
+        env:
+          RUSTFLAGS: ${{ matrix.rustflags }}
+        run: |
+          set -eu
+          case "${{ matrix.target }}" in
+            aarch64-linux-android)
+              # nttld/setup-ndk@v1 exposes the install dir as `ndk-path`.
+              NDK_HOME="${{ steps.ndk.outputs.ndk-path }}"
+              if [ -z "$NDK_HOME" ]; then
+                NDK_HOME="${{ steps.ndk.outputs.ndk-home }}"
+              fi
+              if [ -z "$NDK_HOME" ]; then
+                NDK_HOME="${ANDROID_NDK_HOME:-${ANDROID_NDK_ROOT:-}}"
+              fi
+              export CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER="$NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android21-clang"
+              ;;
+            x86_64-linux-android)
+              NDK_HOME="${{ steps.ndk.outputs.ndk-path }}"
+              if [ -z "$NDK_HOME" ]; then
+                NDK_HOME="${{ steps.ndk.outputs.ndk-home }}"
+              fi
+              if [ -z "$NDK_HOME" ]; then
+                NDK_HOME="${ANDROID_NDK_HOME:-${ANDROID_NDK_ROOT:-}}"
+              fi
+              export CARGO_TARGET_X86_64_LINUX_ANDROID_LINKER="$NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin/x86_64-linux-android21-clang"
+              ;;
+            aarch64-unknown-linux-gnu)
+              export CARGO_TARGET_AARCH64_UNKNOWN_LINUX_GNU_LINKER=aarch64-linux-gnu-gcc
+              ;;
+            armv7-unknown-linux-gnueabihf)
+              export CARGO_TARGET_ARMV7_UNKNOWN_LINUX_GNUEABIHF_LINKER=arm-linux-gnueabihf-gcc
+              ;;
+          esac
+          rustup target add "${{ matrix.target }}"
+          # Deliberately no --locked: a fresh repo may not have committed
+          # Cargo.lock yet, and --locked would fail the whole release.
+          cargo build --release --target "${{ matrix.target }}"
+
+      - name: Package tarball and checksum
+        id: package
+        run: |
+          set -eu
+          VERSION="${{ steps.version.outputs.version }}"
+          TARGET="${{ matrix.target }}"
+          ASSET="mewothis-${VERSION}-${TARGET}.tar.gz"
+          rm -rf dist staging
+          mkdir -p dist staging
+          cp "target/${TARGET}/release/mewothis" staging/mewothis
+          chmod +x staging/mewothis
+          cp README.md staging/README.md
+          EXTRA=""
+          if [ -f LICENSE ]; then
+            cp LICENSE staging/LICENSE
+            EXTRA="LICENSE"
+          fi
+          if [ -f LICENSE.md ]; then
+            cp LICENSE.md staging/LICENSE.md
+            EXTRA="$EXTRA LICENSE.md"
+          fi
+          # shellcheck disable=SC2086 # $EXTRA is an intentional word list (may be empty)
+          tar -czf "dist/$ASSET" -C staging mewothis README.md $EXTRA
+          (cd dist && sha256sum "$ASSET" > sha256sums.txt)
+          echo "asset=$ASSET" >> "$GITHUB_OUTPUT"
+
+      - name: Upload build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: mewothis-${{ steps.version.outputs.version }}-${{ matrix.target }}
+          path: dist/*
+          if-no-files-found: error
+
+  # Tag pushes only: collect every matrix leg, build one combined
+  # sha256sums.txt (install.sh verifies downloads against it), and
+  # publish a GitHub Release. Assembling checksums here -- instead of
+  # letting each leg upload to the release -- avoids a race where the
+  # release would briefly contain an incomplete checksum file.
+  release:
+    name: GitHub Release
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Download all build artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+
+      - name: Assemble release assets and combined checksums
+        run: |
+          set -eu
+          mkdir -p release-assets
+          find artifacts -name 'mewothis-*.tar.gz' -type f -exec cp {} release-assets/ \;
+          find artifacts -name 'sha256sums.txt' -type f -exec cat {} + | sort -k 2 > release-assets/sha256sums.txt
+          ls -l release-assets
+          cat release-assets/sha256sums.txt
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            release-assets/*.tar.gz
+            release-assets/sha256sums.txt
+          generate_release_notes: true

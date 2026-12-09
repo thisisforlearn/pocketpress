@@ -1,0 +1,37 @@
+# Build output (Cargo.toml's [profile.release] optimises the real build;
+# nothing built here should ever be committed). NOTE: Cargo.lock is NOT
+# ignored -- this is a binary crate, so the lockfile belongs in git.
+# install.sh and .github/workflows/ are likewise tracked, never ignored.
+/target/
+dist/
+staging/
+
+# Runtime data: SQLite database, its WAL/shm sidecars, and uploaded media
+# (uploads live under data/ at runtime, so /data/ covers them). Backing up
+# the blog is simply copying this directory -- see README.md.
+/data/
+*.db
+*.db-wal
+*.db-shm
+*.db-journal
+*.sqlite
+*.sqlite3
+
+# Release tarballs built locally
+*.tar.gz
+*.tgz
+
+# Logs and local environment
+*.log
+.env
+.env.*
+
+# Editor / OS junk
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+.DS_Store
+Thumbs.db
+Desktop.ini
