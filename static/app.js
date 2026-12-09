@@ -13,6 +13,52 @@
     while (node && node.tagName !== 'FORM') node = node.parentElement;
     return node;
   }
+  // Theme toggle (#theme-toggle). Label names the NEXT action.
+  var themeButton = null;
+  var themeWired = false;
+  function effectiveTheme() {
+    var t = null;
+    try { t = document.documentElement && document.documentElement.dataset ? document.documentElement.dataset.theme : null; } catch (e) {}
+    if (t === 'dark' || t === 'light') return t;
+    try { return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'; } catch (e) { return 'light'; }
+  }
+  function hasStoredTheme() {
+    try {
+      var v = window.localStorage ? window.localStorage.getItem('pocketpress-theme') : null;
+      return v === 'dark' || v === 'light';
+    } catch (e) { return false; }
+  }
+  function syncTheme() {
+    var btn = themeButton;
+    if (!btn) { try { btn = document.getElementById('theme-toggle'); } catch (e) {} }
+    if (!btn) return;
+    themeButton = btn;
+    var eff = effectiveTheme();
+    btn.setAttribute('aria-pressed', eff === 'dark' ? 'true' : 'false');
+    btn.textContent = eff === 'dark' ? 'Light mode' : 'Dark mode';
+  }
+  function setupTheme() {
+    var btn = null;
+    try { btn = document.getElementById('theme-toggle'); } catch (e) {}
+    if (!btn) return;
+    themeButton = btn;
+    syncTheme();
+    if (themeWired) return;
+    themeWired = true;
+    btn.addEventListener('click', function () {
+      var next = effectiveTheme() === 'dark' ? 'light' : 'dark';
+      try { document.documentElement.dataset.theme = next; } catch (e) {}
+      try { window.localStorage.setItem('pocketpress-theme', next); } catch (e) {}
+      syncTheme();
+    });
+    try {
+      var mq = window.matchMedia('(prefers-color-scheme: dark)');
+      var onChange = function () { if (!hasStoredTheme()) syncTheme(); };
+      if (mq.addEventListener) mq.addEventListener('change', onChange);
+      else if (mq.addListener) mq.addListener(onChange);
+    } catch (e) {}
+  }
+  try { setupTheme(); } catch (e) {}
   function setup() {
     // 1. Index filter via form[data-filter-index].
     try {
@@ -135,6 +181,8 @@
         update();
       });
     } catch (e) {}
+    // 5. Theme toggle (also synced immediately above; re-synced here on DOMContentLoaded).
+    try { setupTheme(); } catch (e) {}
   }
   // Defer-safe bootstrap.
   try {

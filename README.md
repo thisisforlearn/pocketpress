@@ -30,7 +30,7 @@ pocketpress --port 9000          # ...on another port if 8080 is busy
 # first visit: http://127.0.0.1:8080/setup  -> create the admin account
 ```
 
-Options: `install.sh --from-source`, `--version v0.2.1`, `--prefix DIR`
+Options: `install.sh --from-source`, `--version v0.3.0`, `--prefix DIR`
 (env equivalents: `BLOG_INSTALL_MODE`, `BLOG_VERSION`, `BLOG_PREFIX`, `BLOG_REPO=owner/repo`).
 Run the downloaded script with `./install.sh` and it will ask which path you want;
 when piped through `curl | sh` it defaults to the prebuilt binary.
@@ -146,6 +146,15 @@ deciding to kill Termux outright — that is an OS policy, not an app bug; just 
 - Settings page for the blog title/tagline and socials (GitHub, GitLab, Hugging Face, email)
 - Accounts: admin via `/setup`, readers via `/register`, PBKDF2 password hashing in SQLite
 
+### Appearance
+
+`pocketpress` ships with the notebook-stamp design, in light and dark modes. The
+"Dark mode" / "Light mode" button in the nav toggles it; the choice is remembered on
+that device (`localStorage`), and otherwise the mode follows the device's system
+light/dark setting. Sharing a link with `?theme=dark` or `?theme=light` sets that mode
+for the visitor. It works on phones (320px+) and desktops, and respects reduced-motion
+and print styles.
+
 ## Downloads
 
 Prebuilt tarballs are produced by GitHub Actions for every `v*` tag
@@ -198,7 +207,7 @@ touched — so updating is safe. Back up first if you are cautious by nature (se
   (`cloudflared tunnel --url http://127.0.0.1:8080` for a quick test) rather than opening
   the port to the LAN.
 - **Installer cannot find the latest release** — pass an explicit version:
-  `install.sh --version v0.2.1` (version strings work with or without the leading `v`).
+  `install.sh --version v0.3.0` (version strings work with or without the leading `v`).
 
 ## Honest notes
 

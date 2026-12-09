@@ -1001,11 +1001,17 @@ impl Response {
         self.extra_headers.push((name.to_string(), value.to_string()));
         self
     }
+    fn not_modified(etag: &str, content_type: &str) -> Response {
+        Response::text(304, String::new(), content_type)
+            .with_header("ETag", etag)
+            .with_header("Cache-Control", "no-cache")
+    }
 }
 
 fn status_reason(status: u16) -> &'static str {
     match status {
         200 => "OK",
+        304 => "Not Modified",
         303 => "See Other",
         302 => "Found",
         400 => "Bad Request",
@@ -1188,7 +1194,7 @@ fn read_request(reader: &mut BufReader<std::net::TcpStream>, max_body: u64) -> O
     }))
 }
 
-fn write_response(stream: &mut std::net::TcpStream, resp: &Response) {
+fn write_response(stream: &mut std::net::TcpStream, resp: &Response, is_head: bool) {
     let mut head = format!(
         "HTTP/1.1 {} {}\r\n",
         resp.status,
@@ -1208,7 +1214,9 @@ fn write_response(stream: &mut std::net::TcpStream, resp: &Response) {
     head.push_str(&format!("Content-Length: {}\r\n", resp.body.len()));
     head.push_str("Connection: close\r\n\r\n");
     let _ = stream.write_all(head.as_bytes());
-    let _ = stream.write_all(&resp.body);
+    if !is_head {
+        let _ = stream.write_all(&resp.body);
+    }
     let _ = stream.flush();
 }
 
@@ -1939,9 +1947,12 @@ fn shell(
     format!(
         "<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n\
          <meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n\
-         <meta name=\"color-scheme\" content=\"light\">\n\
-         <title>{}</title>\n<link rel=\"stylesheet\" href=\"/style.css\">\n\
+         <meta name=\"color-scheme\" content=\"light dark\">\n\
+         <meta name=\"theme-color\" media=\"(prefers-color-scheme: light)\" content=\"#e9dcb8\">\n\
+         <meta name=\"theme-color\" media=\"(prefers-color-scheme: dark)\" content=\"#090d1a\">\n\
+         <title>{}</title>\n<script>try{{var q=new URLSearchParams(location.search).get('theme');if(q==='dark'||q==='light'){{localStorage.setItem('pocketpress-theme',q);}}var s=localStorage.getItem('pocketpress-theme');if(s==='dark'||s==='light'){{document.documentElement.dataset.theme=s;}}}}catch(e){{}}</script><link rel=\"stylesheet\" href=\"/style.css\">\n\
          <script src=\"/app.js\" defer></script>\n</head>\n<body>\n\
+         <a class=\"skip-link\" href=\"#content\">Skip to content</a>\n\
          <header class=\"masthead\">\
          <div class=\"masthead-top\"><span class=\"paper-date\">{}</span><span class=\"paper-edition\">written on android, served from termux</span></div>\
          <p class=\"paper-name\"><a href=\"/\">{}</a></p>\
@@ -1949,6 +1960,7 @@ fn shell(
          <nav class=\"paper-nav\">\
          <a href=\"/\">Front page</a><a href=\"/about\">About</a><a href=\"/rss.xml\">RSS</a>\
          <span class=\"nav-right\">{}</span>\
+         <button type=\"button\" id=\"theme-toggle\" class=\"btn btn-quiet theme-toggle\" aria-pressed=\"false\">Dark mode</button>\
          <form class=\"nav-search\" method=\"get\" action=\"/search\">\
          <input type=\"search\" name=\"q\" placeholder=\"Search\" aria-label=\"Search\">\
          <button type=\"submit\" class=\"btn btn-quiet\">Search</button></form>\
@@ -1969,7 +1981,7 @@ fn shell(
 }
 
 fn page_404(settings: &HashMap<String, String>, user: Option<&User>, session_token: Option<&str>) -> Response {
-    let content = "<main class=\"front\"><article class=\"lead-story\">\
+    let content = "<main id=\"content\" tabindex=\"-1\" class=\"front\"><article class=\"lead-story\">\
         <h1 class=\"headline\">Nothing on this page</h1>\
         <p class=\"dek\">The story you are looking for is not in this edition.</p>\
         <p><a href=\"/\">Return to the front page</a></p></article></main>";
@@ -1977,7 +1989,7 @@ fn page_404(settings: &HashMap<String, String>, user: Option<&User>, session_tok
 }
 
 fn page_403(settings: &HashMap<String, String>, user: Option<&User>, session_token: Option<&str>) -> Response {
-    let content = "<main class=\"front\"><article class=\"lead-story\">\
+    let content = "<main id=\"content\" tabindex=\"-1\" class=\"front\"><article class=\"lead-story\">\
         <h1 class=\"headline\">Not permitted</h1>\
         <p class=\"dek\">That request was refused.</p>\
         <p><a href=\"/\">Return to the front page</a></p></article></main>";
@@ -2146,7 +2158,7 @@ fn front_page(
     }
 
     let content = format!(
-        "<main class=\"front\">{}<section class=\"index-block\">\
+        "<main id=\"content\" tabindex=\"-1\" class=\"front\">{}<section class=\"index-block\">\
          <h2 class=\"index-title\">The index</h2><div class=\"story-index\">{}</div></section>\
          <aside class=\"front-side\"><h2 class=\"side-title\">Tags</h2>{}\
          <h2 class=\"side-title\">About this paper</h2><p class=\"about-blurb\">{}</p>{}\
@@ -2173,7 +2185,7 @@ fn listing_page(
         rows.push_str(&index_row_html(post, &pt));
     }
     let content = format!(
-        "<main class=\"front\"><section class=\"index-block\">\
+        "<main id=\"content\" tabindex=\"-1\" class=\"front\"><section class=\"index-block\">\
          <h1 class=\"index-title\">{}</h1><div class=\"story-index\">{}</div></section></main>",
         esc(title),
         rows
@@ -2291,7 +2303,7 @@ fn article_page(
     ));
 
     let content = format!(
-        "<main class=\"article-page\"><article class=\"article\">\
+        "<main id=\"content\" tabindex=\"-1\" class=\"article-page\"><article class=\"article\">\
          <h1 class=\"article-headline\">{}</h1><p class=\"article-dek\">{}</p>{}\
          <div class=\"article-body\">{}</div>{}{}</article>{}</main>",
         esc(&post.title),
@@ -2393,7 +2405,21 @@ fn about_page(
     user: Option<&User>,
     session_token: Option<&str>,
 ) -> Response {
-    let about = setting(settings, "about", "");
+    let about_raw = setting(settings, "about", "");
+    let about_owned = {
+        let t = about_raw.trim_start();
+        match t.strip_prefix('#') {
+            Some(rest) => rest
+                .lines()
+                .skip(1)
+                .collect::<Vec<_>>()
+                .join("\n")
+                .trim_start()
+                .to_string(),
+            None => t.to_string(),
+        }
+    };
+    let about = about_owned.as_str();
     let links = social_links_html(settings);
     let mut social = String::new();
     if !links.is_empty() {
@@ -2408,7 +2434,7 @@ fn about_page(
         social.push_str("</ul>");
     }
     let content = format!(
-        "<main class=\"article-page\"><article class=\"article\">\
+        "<main id=\"content\" tabindex=\"-1\" class=\"article-page\"><article class=\"article\">\
          <h1 class=\"article-headline\">About</h1><div class=\"article-body\">{}</div>{}</article></main>",
         render_md(about, true),
         social
@@ -2461,7 +2487,7 @@ fn auth_form_page(
         )
     };
     let content = format!(
-        "<main class=\"front\"><form class=\"form-card\" method=\"post\" action=\"{}\">\
+        "<main id=\"content\" tabindex=\"-1\" class=\"front\"><form class=\"form-card\" method=\"post\" action=\"{}\">\
          <h1>{}</h1>{}{}{}<button type=\"submit\" class=\"btn btn-primary\">{}</button></form></main>",
         action,
         esc(heading),
@@ -2595,7 +2621,7 @@ fn admin_dashboard(
 
     let max_mb = app.max_upload_bytes / (1024 * 1024);
     let content = format!(
-        "<main class=\"admin-page\"><h1 class=\"admin-title\">The admin desk</h1>\
+        "<main id=\"content\" tabindex=\"-1\" class=\"admin-page\"><h1 class=\"admin-title\">The admin desk</h1>\
          <div class=\"stat-row\">\
          <div class=\"stat\"><span class=\"stat-num\">{}</span><span class=\"stat-label\">Published</span></div>\
          <div class=\"stat\"><span class=\"stat-num\">{}</span><span class=\"stat-label\">Drafts</span></div>\
@@ -2675,7 +2701,7 @@ fn editor_page(
     let draft_sel = if status == "draft" { " selected" } else { "" };
     let pub_sel = if status == "published" { " selected" } else { "" };
     let content = format!(
-        "<main class=\"admin-page\"><h1 class=\"admin-title\">{}</h1>\
+        "<main id=\"content\" tabindex=\"-1\" class=\"admin-page\"><h1 class=\"admin-title\">{}</h1>\
          <form class=\"editor-form\" method=\"post\" action=\"{}\">{}\
          <label class=\"field\"><span>Title</span><input type=\"text\" name=\"title\" value=\"{}\" required></label>\
          <label class=\"field\"><span>Slug (optional)</span><input type=\"text\" name=\"slug\" value=\"{}\" placeholder=\"auto from title\"></label>\
@@ -2861,7 +2887,7 @@ fn upload_media(
         return Ok(Response::html(
             413,
             shell(settings, Some(user), session_token, "Upload",
-                "<main class=\"front\"><article class=\"lead-story\"><h1 class=\"headline\">File too large</h1>\
+                "<main id=\"content\" tabindex=\"-1\" class=\"front\"><article class=\"lead-story\"><h1 class=\"headline\">File too large</h1>\
                  <p class=\"dek\">That file exceeds the upload limit.</p><p><a href=\"/admin#media\">Back to media</a></p></article></main>"),
         ));
     }
@@ -2871,7 +2897,7 @@ fn upload_media(
         return Ok(Response::html(
             415,
             shell(settings, Some(user), session_token, "Upload",
-                "<main class=\"front\"><article class=\"lead-story\"><h1 class=\"headline\">Unsupported file type</h1>\
+                "<main id=\"content\" tabindex=\"-1\" class=\"front\"><article class=\"lead-story\"><h1 class=\"headline\">Unsupported file type</h1>\
                  <p class=\"dek\">Allowed: png jpg jpeg gif webp svg mp4 webm mp3 pdf txt md.</p><p><a href=\"/admin#media\">Back to media</a></p></article></main>"),
         ));
     }
@@ -2926,6 +2952,30 @@ fn known_path(segments: &[String]) -> bool {
     }
 }
 
+fn asset_etag(body: &str) -> String {
+    let digest = sha256(body.as_bytes());
+    format!("\"{}\"", hex_encode(&digest[..16]))
+}
+
+fn if_none_match_matches(req: &Request, etag: &str) -> bool {
+    let inner = etag.trim_matches('"');
+    match req.header("if-none-match") {
+        Some(value) => value.split(',').any(|candidate| {
+            let candidate = candidate.trim();
+            if candidate == "*" {
+                return true;
+            }
+            let candidate = candidate
+                .strip_prefix("W/")
+                .or_else(|| candidate.strip_prefix("w/"))
+                .unwrap_or(candidate)
+                .trim();
+            candidate == etag || candidate == inner || candidate.trim_matches('"') == inner
+        }),
+        None => false,
+    }
+}
+
 fn dispatch(app: &App, req: &Request) -> Result<Response, rusqlite::Error> {
     let conn = open_db(&app.db_path)?;
     let settings = get_settings(&conn)?;
@@ -2933,22 +2983,33 @@ fn dispatch(app: &App, req: &Request) -> Result<Response, rusqlite::Error> {
     let user = current_user(&conn, session_token.as_deref())?;
     let user_ref = user.as_ref();
     let seg: Vec<&str> = req.segments.iter().map(|s| s.as_str()).collect();
-    let method = req.method.as_str();
+    // HEAD is GET without a body; write_response suppresses the body.
+    let method = if req.method == "HEAD" { "GET" } else { req.method.as_str() };
 
     // Assets (no DB state needed beyond the layout-free response)
     if seg == ["style.css"] {
         if method != "GET" {
             return Ok(Response::text(405, "Method not allowed".to_string(), "text/plain; charset=utf-8"));
         }
+        let etag = asset_etag(STYLE_CSS);
+        if if_none_match_matches(req, &etag) {
+            return Ok(Response::not_modified(&etag, "text/css; charset=utf-8"));
+        }
         return Ok(Response::text(200, STYLE_CSS.to_string(), "text/css; charset=utf-8")
-            .with_header("Cache-Control", "no-cache"));
+            .with_header("Cache-Control", "no-cache")
+            .with_header("ETag", &etag));
     }
     if seg == ["app.js"] {
         if method != "GET" {
             return Ok(Response::text(405, "Method not allowed".to_string(), "text/plain; charset=utf-8"));
         }
+        let etag = asset_etag(APP_JS);
+        if if_none_match_matches(req, &etag) {
+            return Ok(Response::not_modified(&etag, "text/javascript; charset=utf-8"));
+        }
         return Ok(Response::text(200, APP_JS.to_string(), "text/javascript; charset=utf-8")
-            .with_header("Cache-Control", "no-cache"));
+            .with_header("Cache-Control", "no-cache")
+            .with_header("ETag", &etag));
     }
 
     match (method, seg.as_slice()) {
@@ -3145,7 +3206,7 @@ fn dispatch(app: &App, req: &Request) -> Result<Response, rusqlite::Error> {
             }
             match validate_post_form(&form) {
                 Err(msg) => Ok(Response::html(400, shell(&settings, Some(&u), session_token.as_deref(), "Post",
-                    &format!("<main class=\"front\"><p class=\"form-error\">{}</p><p><a href=\"/admin/new\">Back to the editor</a></p></main>", esc(&msg))))),
+                    &format!("<main id=\"content\" tabindex=\"-1\" class=\"front\"><p class=\"form-error\">{}</p><p><a href=\"/admin/new\">Back to the editor</a></p></main>", esc(&msg))))),
                 Ok((title, body, status, tags)) => {
                     let slug = desired_slug(&conn, &title, form.get("slug").unwrap_or(""), None)?;
                     let now = now_unix();
@@ -3177,7 +3238,7 @@ fn dispatch(app: &App, req: &Request) -> Result<Response, rusqlite::Error> {
             };
             match validate_post_form(&form) {
                 Err(msg) => Ok(Response::html(400, shell(&settings, Some(&u), session_token.as_deref(), "Post",
-                    &format!("<main class=\"front\"><p class=\"form-error\">{}</p><p><a href=\"/admin/edit/{}\">Back to the editor</a></p></main>", esc(&msg), id)))),
+                    &format!("<main id=\"content\" tabindex=\"-1\" class=\"front\"><p class=\"form-error\">{}</p><p><a href=\"/admin/edit/{}\">Back to the editor</a></p></main>", esc(&msg), id)))),
                 Ok((title, body, status, tags)) => {
                     let given_slug = form.get("slug").unwrap_or("");
                     let new_slug = if given_slug.trim().is_empty() {
@@ -3269,7 +3330,7 @@ fn dispatch(app: &App, req: &Request) -> Result<Response, rusqlite::Error> {
         _ => {
             if known_path(&req.segments) {
                 Ok(Response::text(405, "Method not allowed".to_string(), "text/plain; charset=utf-8")
-                    .with_header("Allow", "GET, POST"))
+                    .with_header("Allow", "GET, HEAD, POST"))
             } else {
                 Ok(page_404(&settings, user_ref, session_token.as_deref()))
             }
@@ -3290,7 +3351,7 @@ fn handle_connection(mut stream: std::net::TcpStream, app: Arc<App>) {
     let req = match req_result {
         None => return, // clean empty connection
         Some(Err(resp)) => {
-            write_response(&mut stream, &resp);
+            write_response(&mut stream, &resp, false);
             return;
         }
         Some(Ok(r)) => r,
@@ -3302,7 +3363,7 @@ fn handle_connection(mut stream: std::net::TcpStream, app: Arc<App>) {
         Ok(Err(e)) => internal_error(&e),
         Err(_) => internal_error(&"panic while handling request"),
     };
-    write_response(&mut stream, &resp);
+    write_response(&mut stream, &resp, req.method == "HEAD");
 }
 
 fn main() {
